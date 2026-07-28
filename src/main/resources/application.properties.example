@@ -1,0 +1,11 @@
+db.driver=com.mysql.cj.jdbc.Driver
+db.url=jdbc:mysql://localhost:3306/jiphyeonjeon?serverTimezone=Asia/Seoul&characterEncoding=utf8
+db.username=${DB_USERNAME}
+db.password=${DB_PASSWORD}
+jwt.secret=${JWT_SECRET}
+app.frontendBaseUrl=http://localhost:5173
+app.refreshCookieSecure=false
+# Required process environment variables for Gmail SMTP:
+# GMAIL_USERNAME
+# GMAIL_APP_PASSWORD
+mail.fromName=집현전
