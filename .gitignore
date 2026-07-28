@@ -1,0 +1,28 @@
+# Build outputs
+target/
+*.log
+
+# IDE and operating system files
+.idea/
+*.iml
+.DS_Store
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Local application configuration
+src/main/resources/application.properties
+src/main/resources/application-*.properties
+src/main/resources/application.yml
+src/main/resources/application-*.yml
+src/main/resources/application.yaml
+src/main/resources/application-*.yaml
+!src/main/resources/application.properties.example
+
+# Private keys and certificates
+*.key
+*.pem
+*.p12
+*.jks
