@@ -5,8 +5,13 @@ import { useSurveyStore, formatKRW } from "@/stores/survey";
 const survey = useSurveyStore();
 const emit = defineEmits(["next", "prev"]);
 
-const tax = computed(() => survey.taxResult);
-const brokerage = computed(() => survey.brokerage);
+const tax = computed(() => withSteps(survey.taxResult));
+const brokerage = computed(() => withSteps(survey.brokerage));
+
+/** 저장된 설문을 복원해 들어오면 계산식이 없다. 모양만 맞춰 화면이 터지지 않게 한다. */
+function withSteps(result) {
+  return { amount: 0, steps: [], ...(result || {}), steps: result?.steps ?? [] };
+}
 
 const openTax = ref(false);
 const openBrokerage = ref(false);
