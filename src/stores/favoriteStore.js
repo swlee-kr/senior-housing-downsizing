@@ -41,7 +41,7 @@ export const favoriteStore = defineStore('favorite', () => {
             return;
         }
         if (ids.length >= 3) {
-            throw new Error('관심 매물은 최대 3곳까지 담을 수 있습니다.');
+            throw new Error('관심 매물은 최대 3곳까지 담을 수 있어요.');
         }
         await addFavoriteProperty(id);
         ids.push(id);
