@@ -97,12 +97,18 @@ function applySavedSurveyState(store, payload) {
     ? (savedSurvey.mortgageBalanceAmount ?? 0)
     : 0;
   store.latestCompletedReserveAmount = savedSurvey.reserveAmountUsed ?? savedSurvey.reserveCustomAmount ?? null;
+  // 계산 API 응답과 같은 모양으로 맞춘다. steps 를 빼면 3단계 화면이
+  // tax.steps.length 에서 터진다. 저장된 값에는 계산식이 없으므로 빈 배열이다.
   store.calculation = savedSurvey.maxPurchaseBudgetAmount == null
     ? null
     : {
         availableAsset: savedSurvey.maxPurchaseBudgetAmount,
-        capitalGainsTax: { amount: savedSurvey.capitalGainsTaxAmount ?? 0 },
-        brokerageFee: { amount: savedSurvey.brokerageFeeAmount ?? 0 },
+        capitalGainsTax: {
+          amount: savedSurvey.capitalGainsTaxAmount ?? 0,
+          exempt: (savedSurvey.capitalGainsTaxAmount ?? 0) === 0,
+          steps: [],
+        },
+        brokerageFee: { amount: savedSurvey.brokerageFeeAmount ?? 0, steps: [] },
         netProceeds: savedSurvey.netProceedsAmount ?? 0,
       };
   store.desiredRegions = (payload?.desiredRegions || []).map((region) => ({
