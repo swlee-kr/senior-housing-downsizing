@@ -105,7 +105,13 @@ const brokerFee = computed(() => Math.round(brokerage.value.total / 10000));
 const totalCost = computed(() => Math.round(summary.value.totalPurchaseAmount / 10000));
 
 // 대출 갚고 남은 돈에서 이 집 사는 데 드는 총비용을 뺀, 실제로 손에 남는 돈.
-const remainingManwon = computed(() => afterMortgageManwon.value - totalCost.value);
+// 만원으로 반올림한 값끼리 빼면 안 된다. 반올림이 두 번 겹쳐 관심매물 비교 화면과
+// 1만원까지 어긋난다. 원 단위로 뺀 다음 마지막에 한 번만 반올림한다.
+// 서버 remainingAfterPurchase 는 음수를 0으로 자르므로 여기서 쓰지 않는다.
+// 이 패널은 목표 대비 "부족"을 보여줘야 해서 음수가 필요하다.
+const remainingManwon = computed(() =>
+  Math.round((afterMortgageAmount.value - summary.value.totalPurchaseAmount) / 10000),
+);
 // 남는 돈이 설문에서 정한 유보금(목표) 대비 얼마나 여유/부족한지.
 const diffManwon = computed(() => remainingManwon.value - reserveManwon.value);
 
