@@ -203,7 +203,7 @@ import { useSurveyStore } from '@/stores/survey'
 import { authStore } from '@/stores/authStore'
 import { periodOf } from '@/utils/finance/portfolioAllocation'
 import { buildTimeline, dur } from '@/utils/finance/horizonTimeline'
-import { purchaseSummary } from '@/utils/house/purchaseCost'
+import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost'
 import { toPyeong } from '@/utils/area'
 import '@/styles/survey-tokens.css'
 
@@ -231,7 +231,7 @@ const propertyResult = computed(() => {
     { label: '주택담보대출 상환', amount: survey.mortgageRepayment ?? 0, note: '' },
     // 매수 쪽
     { label: '새 집 취득세', amount: buy.purchaseCost.totalTax, note: '' },
-    { label: '새 집 중개수수료', amount: buy.brokerage.brokerageFee + buy.brokerage.vat, note: '' },
+    { label: '새 집 중개수수료', amount: buy.brokerage.total, note: '' },
   ].filter((c) => c.amount > 0 || c.note)
 
   return {
@@ -303,7 +303,11 @@ const loadError = ref('')
 // 관심매물 목록에서 사용자가 고른 집. 없으면 매물 정리 결과를 채울 수 없다.
 async function loadSelectedHome() {
   const homes = await getFavoriteProperties()
-  selectedHome.value = homes.find((h) => h.selected === 'Y') ?? homes[0] ?? null
+  const home = homes.find((h) => h.selected === 'Y') ?? homes[0] ?? null
+  // 취득세·중개보수는 서버가 계산한다. 이 화면은 그린 그대로 PDF가 되므로
+  // 금액이 다 찬 뒤에 매물을 넣는다.
+  if (home) await loadPurchaseSummaries([home])
+  selectedHome.value = home
 }
 
 // 금융 추천 조건 입력에서 받은 금액들. 즉시지출은 항목별 내역 없이 총액만 받는다.

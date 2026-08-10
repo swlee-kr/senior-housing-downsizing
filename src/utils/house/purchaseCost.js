@@ -1,92 +1,85 @@
-// 새 집을 살 때 드는 세금·수수료. 관심매물 비교 화면과 최종 요약이 같은 숫자를 보여야 해서
-// 여기 한 곳에만 둔다.
+// 새 집을 살 때 드는 세금·수수료.
+//
+// 계산식은 백엔드(com.jiphyeonjeon.house.cost)에만 있다. 여기는 결과를 받아 두는 곳이다.
+// 세율이 바뀌어도 이 파일은 고칠 게 없다.
+//
+// 쓰는 법: 매물을 불러온 뒤 loadPurchaseSummaries(homes)를 한 번 await 하고,
+// 화면에서는 purchaseSummary(home)를 동기로 읽는다. 아직 안 받아온 매물은
+// 0으로 채운 값이 나오므로 렌더링이 깨지지 않는다.
 
-/** 유상거래 주택 취득세율. 6억 이하 1%, 6~9억 구간 선형, 9억 초과 3%. */
-export function getNormalHousingAcquisitionRate(buyPrice) {
-  if (buyPrice <= 600_000_000) return 0.01
-  if (buyPrice <= 900_000_000) return (buyPrice * 2 / 300_000_000 - 3) / 100
-  return 0.03
+import { reactive } from 'vue'
+import { fetchPurchaseCosts } from '@/api/purchaseCostApi'
+
+/** 아직 계산 결과가 없을 때 쓰는 빈 값. 서버 응답과 같은 모양이어야 한다. */
+const EMPTY = Object.freeze({
+  buyPrice: 0,
+  purchaseCost: Object.freeze({
+    acquisitionTax: 0,
+    ruralTax: 0,
+    educationTax: 0,
+    totalTax: 0,
+    acquisitionRate: 0,
+    steps: [],
+  }),
+  brokerage: Object.freeze({
+    baseFee: 0,
+    vat: 0,
+    total: 0,
+    rate: 0,
+    cap: null,
+    steps: [],
+  }),
+  totalPurchaseAmount: 0,
+  netProceedsAmount: 0,
+  remainingAfterPurchase: 0,
+})
+
+const cache = reactive(new Map())
+
+function num(value) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : 0
 }
 
-/** 농어촌특별세. 전용 85㎡ 이하 국민주택은 비과세. */
-export function calculateRuralTax(buyPrice, isSmallArea) {
-  return isSmallArea ? 0 : Math.round(buyPrice * 0.002)
-}
-
-/** 지방교육세. */
-export function calculateEducationTax(buyPrice, acquisitionRate) {
-  let educationRate
-  if (buyPrice <= 600_000_000) {
-    educationRate = 0.001
-  } else if (buyPrice <= 900_000_000) {
-    educationRate = acquisitionRate * 0.1
-  } else {
-    educationRate = 0.003
-  }
-  return Math.round(buyPrice * educationRate)
-}
-
-/**
- * 취득 관련 세금 합계.
- * @param exclusiveAreaSqm 전용면적(㎡). 모르면 국민주택으로 보고 농특세를 0으로 둔다.
- */
-export function calculatePurchaseCost(buyPrice, exclusiveAreaSqm) {
-  const isSmallArea = exclusiveAreaSqm == null ? true : exclusiveAreaSqm <= 85
-  const acquisitionRate = getNormalHousingAcquisitionRate(buyPrice)
-  const ruralTax = calculateRuralTax(buyPrice, isSmallArea)
-  const educationTax = calculateEducationTax(buyPrice, acquisitionRate)
-  const acquisitionTax = Math.round(buyPrice * acquisitionRate)
-  const totalTax = acquisitionTax + ruralTax + educationTax
-  return { acquisitionTax, ruralTax, educationTax, totalTax }
-}
-
-/** 중개보수. 구간별 요율과 한도액이 있고 부가세는 별도다. */
-export function calculateBrokerageFee(price) {
-  let rate, limit
-  if (price < 50_000_000) {
-    rate = 0.006
-    limit = 250_000
-  } else if (price < 200_000_000) {
-    rate = 0.005
-    limit = 800_000
-  } else if (price < 900_000_000) {
-    rate = 0.004
-    limit = null
-  } else if (price < 1_200_000_000) {
-    rate = 0.005
-    limit = null
-  } else if (price < 1_500_000_000) {
-    rate = 0.006
-    limit = null
-  } else {
-    rate = 0.007
-    limit = null
-  }
-  const rawFee = price * rate
-  const brokerageFee = Math.round(limit == null ? rawFee : Math.min(rawFee, limit))
-  const vat = Math.round(brokerageFee * 0.1)
-  return { rate, limit, rawFee, brokerageFee, vat }
-}
-
-/**
- * 관심매물 1건의 매수 총액과 남는 돈.
- * netProceedsAmount(현재 집을 팔고 세금까지 뗀 실수령액)는 서버가 계산해 내려준다.
- */
-export function purchaseSummary(home) {
-  const buyPrice = Number(home?.housePrice || 0)
-  const areaSqm = home?.houseSize == null ? null : Number(home.houseSize)
-  const purchaseCost = calculatePurchaseCost(buyPrice, areaSqm)
-  const brokerage = calculateBrokerageFee(buyPrice)
-  const totalPurchaseAmount =
-    buyPrice + purchaseCost.totalTax + brokerage.brokerageFee + brokerage.vat
-  const netProceedsAmount = Number(home?.netProceedsAmount || 0)
-  const remainingAfterPurchase = Math.max(netProceedsAmount - totalPurchaseAmount, 0)
+/** 매물을 서버가 이해하는 요청 한 건으로 바꾼다. 값이 하나라도 다르면 다시 계산해야 한다. */
+function toRequest(home) {
   return {
-    buyPrice,
-    purchaseCost,
-    brokerage,
-    totalPurchaseAmount,
-    netProceedsAmount,
-    remainingAfterPurchase,
+    housePrice: num(home?.housePrice),
+    houseSize: home?.houseSize == null ? null : num(home.houseSize),
+    netProceedsAmount: num(home?.netProceedsAmount),
   }
+}
+
+function keyOf(request) {
+  return `${request.housePrice}|${request.houseSize ?? ''}|${request.netProceedsAmount}`
+}
+
+/**
+ * 아직 계산하지 않은 매물만 골라 한 번에 서버에 물어본다.
+ * 실패하면 값을 채우지 않고 에러를 그대로 올린다 — 화면이 0원을 진짜 금액처럼 보여주면 안 된다.
+ */
+export async function loadPurchaseSummaries(homes) {
+  const list = (Array.isArray(homes) ? homes : [homes]).filter(Boolean)
+  const pending = new Map()
+  for (const home of list) {
+    const request = toRequest(home)
+    const key = keyOf(request)
+    if (!cache.has(key) && !pending.has(key)) pending.set(key, request)
+  }
+  if (pending.size === 0) return
+
+  const keys = [...pending.keys()]
+  const results = await fetchPurchaseCosts([...pending.values()])
+  results.forEach((result, index) => cache.set(keys[index], result))
+}
+
+/** 계산 결과를 동기로 읽는다. 아직 안 받아왔으면 0으로 채운 값. */
+export function purchaseSummary(home) {
+  if (!home) return EMPTY
+  return cache.get(keyOf(toRequest(home))) ?? EMPTY
+}
+
+/** 테스트에서 쓴다. 화면 코드에서는 부를 일이 없다. */
+export function resetPurchaseSummaries() {
+  cache.clear()
 }
