@@ -853,6 +853,9 @@
 .result-sheet {
   background: #fdf6d8;
   border-radius: 16px;
+  /* 합계 칸이 음수 margin으로 가장자리까지 넘어오므로, 각진 모서리가 카드 밖으로
+     삐져나오지 않게 잘라낸다. */
+  overflow: hidden;
   padding: clamp(6px, 1vh, 12px) clamp(18px, 2.4vw, 28px);
   margin-top: clamp(10px, 1.8vh, 22px);
 }
@@ -910,7 +913,9 @@
   background: rgba(255, 255, 255, 0.62);
 }
 .sheet-row--total {
-  margin: 0 calc(-1 * clamp(18px, 2.4vw, 28px));
+  /* 카드 좌우 여백만큼 당겨서 가장자리까지 채운다. 아래쪽 여백도 같이 당기지 않으면
+     노란 합계 칸 밑에 카드 배경색이 한 줄 남아 모서리가 어긋나 보인다. */
+  margin: 0 calc(-1 * clamp(18px, 2.4vw, 28px)) calc(-1 * clamp(6px, 1vh, 12px));
   padding: clamp(14px, 2.2vh, 22px) clamp(18px, 2.4vw, 28px);
   border-top: 2px solid rgba(140, 90, 27, 0.34);
   border-radius: 0 0 16px 16px;
