@@ -1,10 +1,10 @@
 
-export const MAX_AMOUNT = 999_999_999_999;
+export const MAX_AMOUNT = 10_000_000_000;
 
 export const MESSAGES = {
   purchasePrice: "실거래가를 입력해주세요.",
   expectedSalePrice: "팔고 싶은 가격을 입력해주세요.",
-  amountTooLarge: "금액이 너무 커요. 9,999억 이하로 입력해주세요.",
+  amountTooLarge: "금액이 너무 커요. 100억 이하로 입력해주세요.",
   holdingYears: "보유기간을 선택해주세요.",
   residenceYears: "거주기간을 선택해주세요.",
   residenceOverHolding: "거주기간은 보유기간보다 길 수 없어요.",
