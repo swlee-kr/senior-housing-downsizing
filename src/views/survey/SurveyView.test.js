@@ -28,7 +28,7 @@ describe("SurveyView 전역 엔터", () => {
     wrapper = mount(SurveyView, { attachTo: document.body });
     await flushPromises();
 
-    // 2단계(보유·거주기간 드롭다운)로 이동. 이 단계에는 input 이 없어
+    // 세금 요약 단계로 이동. 이 단계에는 input 이 없어
     // 전역 엔터 처리가 없으면 엔터로 넘어갈 방법이 없다.
     survey.showIntro = false;
     survey.stepIndex = 1;
@@ -44,15 +44,6 @@ describe("SurveyView 전역 엔터", () => {
   }
 
   it("입력칸이 없는 단계에서도 엔터로 다음 단계로 넘어간다", async () => {
-    survey.holdingYears = 7;
-    survey.residenceYears = 7;
-    survey.isRegulatedArea = false;
-    // 스토어 값을 단계 컴포넌트가 새로 읽도록 다시 그린다.
-    survey.stepIndex = 0;
-    await flushPromises();
-    survey.stepIndex = 1;
-    await flushPromises();
-
     pressEnter();
     await flushPromises();
 
@@ -60,10 +51,14 @@ describe("SurveyView 전역 엔터", () => {
   });
 
   it("값을 채우지 않았으면 엔터를 눌러도 머문다", async () => {
+    // 1단계는 금액·기간·조정대상지역을 다 채워야 넘어간다.
+    survey.stepIndex = 0;
+    await flushPromises();
+
     pressEnter();
     await flushPromises();
 
-    expect(survey.stepIndex).toBe(1);
+    expect(survey.stepIndex).toBe(0);
   });
 
   it("인트로 화면에서는 엔터가 아무것도 하지 않는다", async () => {

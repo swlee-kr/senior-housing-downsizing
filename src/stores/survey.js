@@ -9,7 +9,6 @@ import {
 
 export const STEP_ORDER = [
   "SALE_PRICE",
-  "HOLDING_PERIOD",
   "TAX_SUMMARY",
   "MORTGAGE",
   "RESERVE_BUDGET",
@@ -333,13 +332,15 @@ export const useSurveyStore = defineStore("survey", {
       else this.showIntro = true;
     },
 
-    async saveSalePrice({ purchasePrice, expectedSalePrice }) {
+    async saveSalePrice({
+      purchasePrice,
+      expectedSalePrice,
+      holdingYears,
+      residenceYears,
+      isRegulatedArea,
+    }) {
       this.purchasePrice = purchasePrice;
       this.expectedSalePrice = expectedSalePrice;
-      this.next();
-    },
-
-    async saveHoldingPeriod({ holdingYears, residenceYears, isRegulatedArea }) {
       this.holdingYears = holdingYears;
       this.residenceYears = residenceYears;
       this.isRegulatedArea = isRegulatedArea;
