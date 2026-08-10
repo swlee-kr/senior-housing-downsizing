@@ -19,6 +19,12 @@ const backTo = computed(() => {
   return isInternalPath ? from : '/favorite-home'
 })
 
+const backLabel = computed(() =>
+  backTo.value.startsWith('/recommend/')
+    ? '← 매물 상세로 돌아가기'
+    : '← 관심 매물로 돌아가기',
+)
+
 const weights = ref({ safetyWeight: 60, convenienceWeight: 20, assetWeight: 20 })
 
 onMounted(async () => {
@@ -34,7 +40,12 @@ onMounted(async () => {
   <div class="property-detail">
     <AppHeader />
     <main class="content">
-      <EvaluationMethodModal page :weights="weights" @close="router.push(backTo)" />
+      <EvaluationMethodModal
+        page
+        :weights="weights"
+        :back-label="backLabel"
+        @close="router.push(backTo)"
+      />
     </main>
   </div>
 </template>
