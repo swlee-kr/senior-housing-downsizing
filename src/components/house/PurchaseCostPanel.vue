@@ -72,7 +72,10 @@ const afterMortgageAmount = computed(() => {
   return survey.afterMortgage || 0;
 });
 const afterMortgageManwon = computed(() => Math.round(afterMortgageAmount.value / 10000));
-const reserveManwon = computed(() => Math.round(((survey.latestCompletedReserveAmount ?? survey.reserveAmount) || 0) / 10000));
+// 목표 금액은 조건 수정(페르소나·목표금액·지역)에서 다시 입력할 수 있다. 그때 갱신되는 건
+// reserveAmount 쪽이고, latestCompletedReserveAmount 는 설문을 불러올 때만 채워져서
+// 옛날 값으로 남는다. 최신값을 먼저 본다. 설문을 불러온 직후에는 두 값이 같다.
+const reserveManwon = computed(() => Math.round(((survey.reserveAmount ?? survey.latestCompletedReserveAmount) || 0) / 10000));
 
 // 1. 매수 비용 — 취득세·중개보수는 서버(house/cost)가 계산한다.
 // 전용면적(size, ㎡)을 꼭 같이 보내야 한다. 85㎡를 넘으면 농어촌특별세 0.2%가 붙는데,
