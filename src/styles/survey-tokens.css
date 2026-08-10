@@ -840,6 +840,79 @@
   margin-top: clamp(4px, 0.8vh, 10px);
   line-height: 1.4;
 }
+.result-sheet {
+  background: #fdf6d8;
+  border-radius: 16px;
+  padding: clamp(6px, 1vh, 12px) clamp(18px, 2.4vw, 28px);
+  margin-top: clamp(10px, 1.8vh, 22px);
+}
+.sheet-row {
+  padding: clamp(12px, 1.9vh, 20px) 0;
+  border-bottom: 1px solid rgba(140, 90, 27, 0.16);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sheet-row:last-child {
+  border-bottom: 0;
+}
+.sheet-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--text-dark);
+}
+.sheet-value {
+  min-width: 0;
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--text-dark);
+}
+.sheet-value.is-minus {
+  color: var(--kb-yellow-deep);
+}
+.sheet-note {
+  width: 100%;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--kb-yellow-deep);
+  word-break: keep-all;
+}
+.sheet-row .calc-toggle {
+  margin-top: 8px;
+}
+.sheet-row .calc-body {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.62);
+}
+.sheet-row--total {
+  margin: 0 calc(-1 * clamp(18px, 2.4vw, 28px));
+  padding: clamp(14px, 2.2vh, 22px) clamp(18px, 2.4vw, 28px);
+  border-top: 2px solid rgba(140, 90, 27, 0.34);
+  border-radius: 0 0 16px 16px;
+  background: rgba(255, 204, 0, 0.24);
+}
+.sheet-row--total .sheet-label {
+  font-size: 18px;
+}
+.sheet-row--total .sheet-value {
+  font-size: 26px;
+}
+
 .result-row {
   display: flex;
   align-items: baseline;
