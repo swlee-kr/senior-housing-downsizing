@@ -28,6 +28,14 @@ http.interceptors.response.use(
         authStore.clearSession()
       }
     }
+    const status = error.response?.status
+    const isBrowser = typeof window !== 'undefined'
+    if (isBrowser && !window.location.pathname.startsWith('/error/')) {
+      if (status === 400) window.location.assign('/error/400')
+      else if (status === 403) window.location.assign('/error/403')
+      else if (status >= 500) window.location.assign('/error/500')
+      else if (!error.response && originalRequest?.url !== '/api/auth/refresh') window.location.assign('/error/network')
+    }
     return Promise.reject(error)
   },
 )
