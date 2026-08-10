@@ -30,6 +30,12 @@ function won(n) {
   return `${Math.floor(n).toLocaleString("ko-KR")}원`;
 }
 
+function proportionalGain(gain, sell) {
+  return Number(
+    (BigInt(gain) * BigInt(sell - HIGH_VALUE_HOME_THRESHOLD)) / BigInt(sell),
+  );
+}
+
 function gainStep(buy, sell, gain) {
   return `양도차익 = 매도가격(${won(sell)}) - 취득가격(${won(buy)}) = ${won(gain)}`;
 }
@@ -150,9 +156,7 @@ export function calculateCapitalGainsTax({
 
   let taxableGain = gain;
   if (meetsResidence && sell > HIGH_VALUE_HOME_THRESHOLD) {
-    taxableGain = Math.floor(
-      (gain * (sell - HIGH_VALUE_HOME_THRESHOLD)) / sell,
-    );
+    taxableGain = proportionalGain(gain, sell);
     steps.push(
       `12억 초과분 안분: ${won(gain)} x (${won(sell)} - ${won(HIGH_VALUE_HOME_THRESHOLD)}) / ${won(sell)} = ${won(taxableGain)}`,
     );
