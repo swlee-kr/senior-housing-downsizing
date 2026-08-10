@@ -35,7 +35,7 @@
             <span class="tag">{{ property.pyeong }}평</span>
           </div>
         </div>
-        <button class="eval-link" type="button" @click="router.push('/evaluation-method')">평가 방법 상세보기 →</button>
+        <button class="eval-link" type="button" @click="openEvaluationMethod">평가 방법 상세보기 →</button>
       </div>
 
       <div class="ai-summary">
@@ -170,6 +170,14 @@ function stopTimers() {
     clearTimeout(showTimer);
     clearInterval(stageTimer);
     clearTimeout(finishTimer);
+}
+
+/**
+ * 평가 방법 화면은 관심매물에서도 열린다. 닫을 때 관심매물로 가버리지 않도록
+ * 지금 보고 있는 매물 주소를 함께 넘긴다.
+ */
+function openEvaluationMethod() {
+    router.push({ path: '/evaluation-method', query: { from: route.fullPath } });
 }
 
 async function loadProperty(homeId) {
