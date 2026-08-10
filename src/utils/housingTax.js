@@ -1,13 +1,9 @@
-// 백엔드 HousingTaxCalculator.java 와 같은 식이어야 한다.
-// 설문 입력 도중 API를 매번 치지 않으려고 화면에서 미리 계산하는 용도라
-// 두 벌로 존재한다. 한쪽만 고치면 화면 숫자와 저장되는 숫자가 어긋난다.
-// 명세: docs 양도세.md — 예시 두 개를 housingTax.test.js 에 넣어두었다.
 
 export const HIGH_VALUE_HOME_THRESHOLD = 1_200_000_000;
-/** 양도소득 기본공제 */
+
 export const BASIC_DEDUCTION = 2_500_000;
 export const VAT_RATE = 0.1;
-/** 지방소득세율. 양도소득세 산출세액의 10%를 함께 납부한다. */
+
 export const LOCAL_INCOME_TAX_RATE = 0.1;
 
 const BROKERAGE_BRACKETS = [
@@ -31,7 +27,17 @@ const TAX_BRACKETS = [
 ];
 
 function won(n) {
-  return Math.floor(n).toLocaleString("ko-KR");
+  return `${Math.floor(n).toLocaleString("ko-KR")}원`;
+}
+
+function proportionalGain(gain, sell) {
+  return Number(
+    (BigInt(gain) * BigInt(sell - HIGH_VALUE_HOME_THRESHOLD)) / BigInt(sell),
+  );
+}
+
+function gainStep(buy, sell, gain) {
+  return `양도차익 = 매도가격(${won(sell)}) - 취득가격(${won(buy)}) = ${won(gain)}`;
 }
 
 function percent(rate) {
@@ -87,17 +93,6 @@ function applyProgressiveRate(taxBase) {
   };
 }
 
-/**
- * 1세대 1주택 기준 양도소득세를 추정한다.
- *
- * @param {object} input
- * @param {number} input.purchasePrice   취득가액(샀던 가격)
- * @param {number} input.salePrice       양도가액(팔고 싶은 가격)
- * @param {number} input.holdingYears    보유기간(년)
- * @param {number} input.residenceYears  거주기간(년)
- * @param {boolean} input.isRegulatedArea 조정대상지역 주택 여부
- * @returns {{ amount: number, exempt: boolean, steps: string[] }}
- */
 export function calculateCapitalGainsTax({
   purchasePrice,
   salePrice,
@@ -115,33 +110,40 @@ export function calculateCapitalGainsTax({
   }
 
   const gain = sell - buy;
+
   if (gain <= 0) {
     return {
       amount: 0,
       exempt: false,
-      steps: ["양도차익이 없어 납부할 양도소득세가 없습니다."],
+      steps: [
+        gainStep(buy, sell, gain),
+        "양도차익이 없어 납부할 양도소득세가 없어요.",
+        `납부할 양도소득세 = ${won(0)}`,
+      ],
     };
   }
 
-  // 1세대 1주택 비과세: 12억 이하 + 2년 이상 보유. 조정대상지역은 2년 이상 거주까지 필요.
   const meetsHolding = held >= 2;
   const meetsResidence = !isRegulatedArea || lived >= 2;
   if (sell <= HIGH_VALUE_HOME_THRESHOLD && meetsHolding && meetsResidence) {
     const reason = isRegulatedArea
       ? "1세대 1주택 비과세 요건 충족 (매도가격 12억 이하 + 2년 이상 보유 + 조정대상지역 2년 이상 거주)"
       : "1세대 1주택 비과세 요건 충족 (매도가격 12억 이하 + 2년 이상 보유)";
-    return { amount: 0, exempt: true, steps: [reason] };
+    return {
+      amount: 0,
+      exempt: true,
+      steps: [gainStep(buy, sell, gain), reason, `납부할 양도소득세 = ${won(0)}`],
+    };
   }
 
   const steps = [];
 
-  // 보유 2년 미만은 비과세·장기보유공제 없이 단기 중과세율을 적용한다.
   if (!meetsHolding) {
     const rate = shortTermRate(held);
     const taxBase = Math.max(gain - BASIC_DEDUCTION, 0);
     const incomeTax = Math.floor(taxBase * rate);
     steps.push(
-      `양도차익 = 매도가격(${won(sell)}) - 취득가격(${won(buy)}) = ${won(gain)}`,
+      gainStep(buy, sell, gain),
       `과세표준 = 양도차익 - 기본공제(${won(BASIC_DEDUCTION)}) = ${won(taxBase)}`,
       `보유 2년 미만 단기세율 ${percent(rate)} 적용 = ${won(incomeTax)}`,
     );
@@ -149,22 +151,18 @@ export function calculateCapitalGainsTax({
   }
 
   steps.push(
-    `양도차익 = 매도가격(${won(sell)}) - 취득가격(${won(buy)}) = ${won(gain)}`,
+    gainStep(buy, sell, gain),
   );
 
-  // 안분은 1세대 1주택 비과세 요건을 충족한 고가주택에만 주어지는 혜택이다.
-  // 요건을 못 채우면 일반 양도라서 양도차익 전액이 과세 대상이다.
   let taxableGain = gain;
   if (meetsResidence && sell > HIGH_VALUE_HOME_THRESHOLD) {
-    taxableGain = Math.floor(
-      (gain * (sell - HIGH_VALUE_HOME_THRESHOLD)) / sell,
-    );
+    taxableGain = proportionalGain(gain, sell);
     steps.push(
       `12억 초과분 안분: ${won(gain)} x (${won(sell)} - ${won(HIGH_VALUE_HOME_THRESHOLD)}) / ${won(sell)} = ${won(taxableGain)}`,
     );
   } else if (!meetsResidence) {
     steps.push(
-      "조정대상지역 2년 이상 거주 요건 미충족으로 비과세와 12억 초과 안분이 적용되지 않습니다.",
+      "조정대상지역 2년 이상 거주 요건을 채우지 못해 비과세와 12억 초과 안분이 적용되지 않아요.",
     );
   }
 
@@ -190,7 +188,6 @@ export function calculateCapitalGainsTax({
   return { amount: withLocalTax(tax, steps), exempt: false, steps };
 }
 
-/** 지방소득세를 더해 실제 납부액으로 만든다. 계산 근거도 함께 남긴다. */
 function withLocalTax(incomeTax, steps) {
   const localTax = Math.floor(incomeTax * LOCAL_INCOME_TAX_RATE);
   const total = incomeTax + localTax;

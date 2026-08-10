@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from "vue";
 import { formatKRW } from "@/stores/survey";
+import { MAX_AMOUNT } from "@/utils/surveyValidation";
+
+const MAX_AMOUNT_DIGITS = String(MAX_AMOUNT).length;
 
 const props = defineProps({
   modelValue: { type: Number, default: null },
@@ -10,7 +13,6 @@ const props = defineProps({
   chips: { type: Boolean, default: false },
 });
 
-// enter: 입력을 마치고 엔터를 눌렀을 때. 다음 칸으로 넘어갈지 제출할지는 부모가 정한다.
 const emit = defineEmits(["update:modelValue", "enter"]);
 
 const hasValue = computed(
@@ -26,8 +28,12 @@ const helpLine = computed(() =>
 );
 
 function onInput(event) {
-  const digits = event.target.value.replace(/[^0-9]/g, "");
-  emit("update:modelValue", digits === "" ? null : Number(digits));
+
+  const digits = event.target.value.replace(/[^0-9]/g, "").slice(0, MAX_AMOUNT_DIGITS);
+  const value = digits === "" ? null : Math.min(Number(digits), MAX_AMOUNT);
+
+  event.target.value = value === null ? "" : value.toLocaleString("ko-KR");
+  emit("update:modelValue", value);
 }
 
 const CHIPS = [
@@ -63,8 +69,6 @@ function addAmount(amount) {
       <span class="input-group-text amount-unit">원</span>
     </div>
 
-    <!-- 환산 금액은 입력칸 오른쪽 끝에 맞춰 숫자가 세로로 정렬되게 한다.
-         오류 문구가 함께 뜨면 그쪽이 왼쪽을 차지한다. -->
     <div class="d-flex justify-content-between align-items-start gap-2">
       <span v-if="error" class="invalid-feedback d-block mt-1">
         {{ error }}

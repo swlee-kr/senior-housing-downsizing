@@ -87,7 +87,7 @@ import { formatPyeong } from '@/utils/area';
 import { openListing as openListingInNewTab } from '@/utils/listingUrl';
 
 const props = defineProps(['home', 'isSelected']);
-const emit = defineEmits(['select']);
+const emit = defineEmits(['select', 'notify']);
 const store = favoriteStore();
 
 const router = useRouter();
@@ -130,7 +130,8 @@ async function onToggleFavorite() {
   try {
     await store.toggleFavorite(props.home.id);
   } catch (error) {
-    alert(error?.response?.data?.message || error?.message || '관심 매물을 처리하지 못했습니다.');
+    // 카드가 직접 창을 띄우면 카드 안에 갇힌다. 화면 단으로 올려보낸다.
+    emit('notify', error?.response?.data?.message || error?.message);
   }
 }
 </script>

@@ -49,8 +49,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useSurveyStore } from '@/stores/survey';
+import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost';
 
 const props = defineProps({
     selectedHome : {
@@ -73,104 +74,44 @@ const afterMortgageAmount = computed(() => {
 const afterMortgageManwon = computed(() => Math.round(afterMortgageAmount.value / 10000));
 const reserveManwon = computed(() => Math.round(((survey.latestCompletedReserveAmount ?? survey.reserveAmount) || 0) / 10000));
 
-// 1. 계산 함수들
-// 취득세율 로직
-function getNormalHousingAcquisitionRate(buyPrice) {
-  if(buyPrice <= 600_000_000) {
-    return 0.01; // 6억 이하 취득세율 1%
-  } else if (buyPrice <= 900_000_000) {
-    return (buyPrice * 2 / 300_000_000 - 3) / 100; // 6억 이상 9억 이하 취득세율
-  } else {
-    return 0.03;  // 9억 초과 취득세율
-  }
-}
-
-// 농어촌특별세
-function calculateRuralTax(buyPrice, isSmallArea) {
-    const ruralTax = isSmallArea ? 0 : Math.round(buyPrice * 0.002);
-
-    return ruralTax;
-}
-
-// 지방교육세
-function calculateEducationTax(buyPrice, acquisitionRate) {
-    let educationRate;
-
-    if(buyPrice <= 600_000_000) {
-        educationRate = 0.001;
-    } else if (buyPrice <= 900_000_000) {
-        educationRate = acquisitionRate * 0.1;
-    } else {
-        educationRate = 0.003;
-    }
-
-    const educationTax = Math.round(buyPrice * educationRate);
-    return educationTax;
-}
-
-// 총 취득세
-function calculatePurchaseCost(buyPrice, exclusiveAreaSqm) {
-    const isSmallArea = exclusiveAreaSqm == null ? true : exclusiveAreaSqm <= 85;
-
-    const acquisitionRate = getNormalHousingAcquisitionRate(buyPrice);
-    const ruralTax = calculateRuralTax(buyPrice, isSmallArea);
-    const educationTax = calculateEducationTax(buyPrice, acquisitionRate);
-
-    const acquisitionTax = Math.round(buyPrice * acquisitionRate);
-    const totalTax = acquisitionTax + ruralTax + educationTax;
-
-    return { acquisitionTax, ruralTax, educationTax, totalTax };
-}
-
-
-// 중개수수료
-// 중개보수
-function calculateBrokerageFee(price) {
-    let rate, limit;
-
-    if (price < 50_000_000) {
-        rate = 0.006;
-        limit = 250_000;
-    } else if (price < 200_000_000) {
-        rate = 0.005;
-        limit = 800_000;
-    } else if (price < 900_000_000) {
-        rate = 0.004;
-        limit = null;
-    } else if (price < 1_200_000_000) {
-        rate = 0.005;
-        limit = null;
-    } else if (price < 1_500_000_000) {
-        rate = 0.006;
-        limit = null;
-    } else {
-        rate = 0.007;
-        limit = null;
-    }
-
-    const rawFee = price * rate;
-    const brokerageFee = Math.round(limit == null ? rawFee : Math.min(rawFee, limit));
-    const vat = Math.round(brokerageFee * 0.1);
-
-    return { rate, limit, rawFee, brokerageFee, vat };
-}
-
-// 2. computed
+// 1. 매수 비용 — 취득세·중개보수는 서버(house/cost)가 계산한다.
+// 전용면적(size, ㎡)을 꼭 같이 보내야 한다. 85㎡를 넘으면 농어촌특별세 0.2%가 붙는데,
+// 면적을 안 보내면 서버가 국민주택으로 보고 농특세를 0으로 매긴다.
 const buyPrice = computed(() => props.selectedHome.priceNum * 10000);
-const purchaseCost = computed(() => calculatePurchaseCost(buyPrice.value));
+const costTarget = computed(() => ({
+  housePrice: buyPrice.value,
+  houseSize: props.selectedHome.size == null ? null : Number(props.selectedHome.size),
+  netProceedsAmount: afterMortgageAmount.value,
+}));
+
+// 이 패널에는 에러를 보여줄 자리가 없다. 실패하면 금액은 0으로 남고 로그만 남긴다.
+watch(costTarget, (target) => {
+  loadPurchaseSummaries([target]).catch((error) => {
+    console.error('매수 비용을 계산하지 못했습니다.', error);
+  });
+}, { immediate: true });
+
+// 아직 응답이 오기 전에는 0으로 채워진 값이 나온다. 값이 오면 화면이 알아서 다시 그려진다.
+const summary = computed(() => purchaseSummary(costTarget.value));
+const purchaseCost = computed(() => summary.value.purchaseCost);
+const brokerage = computed(() => summary.value.brokerage);
+
+// 2. computed — 화면은 만원 단위로 보여준다.
 const acquisitionTax = computed(() => Math.round(purchaseCost.value.totalTax / 10000));
-const brokerage = computed(() => calculateBrokerageFee(buyPrice.value));
-const brokerFee = computed(() => Math.round((brokerage.value.brokerageFee + brokerage.value.vat) / 10000));
-const totalCost = computed(() => Math.round((buyPrice.value + purchaseCost.value.totalTax + brokerage.value.brokerageFee + brokerage.value.vat) / 10000));
+const brokerFee = computed(() => Math.round(brokerage.value.total / 10000));
+const totalCost = computed(() => Math.round(summary.value.totalPurchaseAmount / 10000));
 
 // 대출 갚고 남은 돈에서 이 집 사는 데 드는 총비용을 뺀, 실제로 손에 남는 돈.
 const remainingManwon = computed(() => afterMortgageManwon.value - totalCost.value);
 // 남는 돈이 설문에서 정한 유보금(목표) 대비 얼마나 여유/부족한지.
 const diffManwon = computed(() => remainingManwon.value - reserveManwon.value);
 
+// 화면에 뜨는 "취득세(N%)"는 취득 관련 세금 3종을 합친 실효세율이다.
+// 85㎡ 이하면 취득세 1% + 지방교육세 0.1% = 1.10%,
+// 85㎡를 넘으면 농어촌특별세 0.2%가 더해져 1.30%가 된다.
 const acquisitionRatePercent = computed(() => {
-    const totalRate = (purchaseCost.value.acquisitionTax + purchaseCost.value.educationTax) / buyPrice.value;
-    return (totalRate * 100).toFixed(2);
+    if (!buyPrice.value) return '0.00';
+    return ((purchaseCost.value.totalTax / buyPrice.value) * 100).toFixed(2);
 });
 
 const brokerageRatePercent = computed(() => (brokerage.value.rate * 100).toFixed(1));

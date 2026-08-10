@@ -2,8 +2,8 @@
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { fetchFavoriteProducts, saveAllocations } from "@/api/financeApi";
-import { allocate, buildTimeline, dur } from "@/utils/finance/horizonTimeline";
-import { periodOf } from "@/utils/finance/portfolioAllocation";
+import { dur, horizonPlan, loadHorizonPlan, resetHorizonPlans } from "@/utils/finance/horizonTimeline";
+import { periodByCode, periodOf } from "@/utils/finance/portfolioAllocation";
 import { formatKRW } from "@/stores/survey";
 import { useRecommendationStore } from "@/stores/recommendation";
 import "@/styles/survey-tokens.css";
@@ -33,7 +33,7 @@ onMounted(async () => {
   }
   try {
     const items = await fetchFavoriteProducts();
-    products.value = items
+    const mapped = items
       .map((item) => {
         // 대표금리·세후금리는 서버가 정한다(우대금리 우선, stock은 수익률).
         const rate = Number(item.rate);
@@ -42,9 +42,6 @@ onMounted(async () => {
         favoriteId: item.favoriteId,
         name: item.productName,
         maturity: item.termMonths || 0,
-        rate: rate / 100,
-        afterTaxRate: afterTax == null ? null : afterTax / 100,
-        fixed: !!item.fixed,
         meta:
           `${item.institutionName} · 연 ${rate.toFixed(1)}%` +
           (afterTax == null ? "" : ` (세후 ${afterTax.toFixed(2)}%)`),
@@ -55,47 +52,67 @@ onMounted(async () => {
         };
       })
       .sort((a, b) => a.maturity - b.maturity);
+
+    // 배분·타임라인은 서버가 계산한다. 금액이 다 찬 뒤에 상품 목록을 넣어
+    // 표가 먼저 그려지고 금액만 0원에서 바뀌는 걸 막는다.
+    await loadHorizonPlan({ monthlyNeed: monthlyNeed.value, totalFund: totalFund.value });
+    products.value = mapped;
   } catch {
     loadError.value = "관심 금융상품을 불러오지 못했습니다.";
   }
 });
 
-// 만기 사다리 배분 → 타임라인
-const allocation = computed(() => {
-  if (!products.value.length || monthlyNeed.value <= 0) return null;
-  return allocate(products.value, monthlyNeed.value, totalFund.value);
-});
+// 만기 사다리 배분 + 타임라인. 계산은 서버(finance/horizon)가 하고 여기서는 읽기만 한다.
+const plan = computed(() =>
+  horizonPlan({ monthlyNeed: monthlyNeed.value, totalFund: totalFund.value }),
+);
 
+const allocation = computed(() => (plan.value.segments.length ? plan.value : null));
+
+// 템플릿이 쓰던 필드 이름으로만 맞춰 준다. 값은 서버가 준 그대로다.
 const timeline = computed(() => {
   if (!allocation.value) return null;
-  return buildTimeline(allocation.value.segments, monthlyNeed.value);
+  const t = plan.value.timeline;
+  return {
+    funded: t.fundedMonths,
+    span: t.spanMonths,
+    interest: t.totalInterest,
+    segs: t.segs.map((seg) => ({
+      ...seg,
+      from: seg.fromMonth,
+      to: seg.toMonth,
+      maturity: seg.maturityMonths,
+      rate: Number(seg.afterTaxRate) / 100,
+      type: periodByCode(seg.periodCode).css,
+    })),
+  };
 });
 
 // 파킹/CMA 버킷 (있으면)
 const parking = computed(
-  () => allocation.value?.segments.find((s) => s.cssType === "park") ?? null,
+  () => plan.value.segments.find((s) => s.kind === "park") ?? null,
 );
 
-// 상품별 투자금 (favoriteId → invest)
-const investByFavoriteId = computed(() => {
+// 상품별 배분 (favoriteId → 세그먼트)
+const segmentByFavoriteId = computed(() => {
   const map = new Map();
-  for (const seg of allocation.value?.segments ?? []) {
-    if (seg.favoriteId) map.set(seg.favoriteId, seg.invest);
+  for (const seg of plan.value.segments) {
+    if (seg.favoriteId) map.set(seg.favoriteId, seg);
   }
   return map;
 });
 
 function investOf(favoriteId) {
-  return investByFavoriteId.value.get(favoriteId) || 0;
+  return segmentByFavoriteId.value.get(favoriteId)?.invest || 0;
 }
 
-function fundPct(amount) {
-  if (!totalFund.value) return 0;
-  return Math.round((amount / totalFund.value) * 100);
+// 비율은 서버가 낸 값을 반올림만 해서 쓴다. 여기서 다시 나누면 요약 화면·PDF와 어긋난다.
+function pct(segment) {
+  return Math.round(Number(segment?.percent) || 0);
 }
 
 function investPct(favoriteId) {
-  return fundPct(investOf(favoriteId));
+  return pct(segmentByFavoriteId.value.get(favoriteId));
 }
 
 // 개월 수 → 전체 기간 대비 가로 비율(%)
@@ -134,13 +151,13 @@ const periodByFavoriteId = computed(() => {
 
 // 파킹 버킷 담당 구간 (총액이 월 필요금액에 못 미치면 세그먼트 자체가 없다)
 const parkingPeriod = computed(() => {
-  const seg = timeline.value?.segs.find((s) => s.cssType === "park");
+  const seg = timeline.value?.segs.find((s) => s.kind === "park");
   return seg ? `${seg.from}~${seg.to}개월차` : "";
 });
 
 // 총 투자금이 모자라 배분받지 못한 상품이 있는지
 const underfunded = computed(() =>
-  (allocation.value?.segments ?? []).some((s) => s.favoriteId && s.invest === 0),
+  plan.value.segments.some((s) => s.favoriteId && s.invest === 0),
 );
 
 // 이자로 늘어난 생활비 개월 수 (소수 1자리)
@@ -161,14 +178,13 @@ async function handleContinue() {
   saving.value = true;
   saveMsg.value = "";
   try {
-    const items = allocation.value.segments
+    // 비율은 서버가 낸 값을 그대로 되돌려준다. 여기서 다시 반올림하면 요약 화면과 어긋난다.
+    const items = plan.value.segments
       .filter((s) => s.favoriteId)
-      .map((s) => ({
-        favoriteId: s.favoriteId,
-        amount: s.invest,
-        percent: Math.round((s.invest / totalFund.value) * 10000) / 100,
-      }));
+      .map((s) => ({ favoriteId: s.favoriteId, amount: s.invest, percent: s.percent }));
     await saveAllocations(items);
+    // 저장으로 서버 쪽 입력이 바뀌었다. 요약 화면이 옛 캐시를 읽지 않게 비운다.
+    resetHorizonPlans();
     router.push("/summary");
   } catch {
     saveMsg.value = "저장에 실패했습니다.";
@@ -206,12 +222,12 @@ async function handleContinue() {
                 입출금이 자유로운 곳에 넣어두는 것을 추천합니다.
               </div>
               <div class="pick-bar-track">
-                <div class="pick-bar-fill" :style="{ width: fundPct(parking.invest) + '%' }"></div>
+                <div class="pick-bar-fill" :style="{ width: pct(parking) + '%' }"></div>
               </div>
             </div>
             <div class="pick-amt">
               <div class="pick-invest">{{ formatKRW(parking.invest) }}</div>
-              <div class="pick-pct">{{ fundPct(parking.invest) }}%</div>
+              <div class="pick-pct">{{ pct(parking) }}%</div>
             </div>
           </div>
           <div v-for="(p, i) in products" :key="p.favoriteId" class="pick">
@@ -324,9 +340,10 @@ async function handleContinue() {
         </p>
 
         <p class="footnote">
-          예금·만기매칭 ETF의 우대금리를 단리로 반영한 계산입니다.
+          예금은 우대금리를 단리로, 채권형 ETF·펀드는 연환산 수익률을 복리로 반영한 계산입니다.
           각 상품은 만기 시점에 해당 구간 생활비가 나오도록 투자금액을 역산했습니다.
-          실제 수령액은 우대조건 충족 여부와 세금에 따라 달라질 수 있습니다.
+          ETF·펀드 수익률은 과거 실적 기준이라 실제 수령액과 다를 수 있고, 예금도
+          우대조건 충족 여부와 세금에 따라 달라질 수 있습니다.
         </p>
       </div>
 

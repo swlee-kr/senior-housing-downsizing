@@ -40,7 +40,7 @@
           예산이나 희망 평수, 지역 범위를 조금 넓히면 후보가 생길 수 있어요.<br />
           아래에서 조건을 바꿔보세요.
         </p>
-        <button class="empty-btn" type="button" @click="changeConditions">조건 바꾸러 가기 →</button>
+        <button class="empty-btn" type="button" @click="askChangeConditions">조건 바꾸러 가기 →</button>
       </div>
 
       <!-- 목록 뷰: 카드 + 상시 비용 패널.
@@ -54,6 +54,7 @@
             :home="home"
             :is-selected="home.id === selectedPropertyId"
             @select="selectProperty"
+            @notify="showNotice"
           />
         </div>
 
@@ -122,8 +123,8 @@
       <div class="divider"></div>
 
       <div class="bottom-actions">
-        <button class="retry-btn" type="button" @click="restartSurvey">← 설문조사 다시하기</button>
-        <button class="condition-btn" type="button" @click="changeConditions">마음에 드는 집이 없나요? <br>조건을 바꿔볼게요.</button>
+        <button class="retry-btn" type="button" @click="askRestartSurvey">← 설문조사 다시하기</button>
+        <button class="condition-btn" type="button" @click="askChangeConditions">마음에 드는 집이 없나요? <br>조건을 바꿔볼게요.</button>
         <div class="compare-area">
           <span class="picked-count">담은 매물 {{ favStore.count }}/3</span>
           <button class="compare-btn" type="button" @click="router.push('/favorite-home')">현재 담은 매물 비교하러 가기 →</button>
@@ -135,6 +136,76 @@
         계약 전 현장 확인과 등기·건축물 관련 서류 확인이 필요합니다.
       </p>
       </div>
+    </div>
+
+    <div v-if="notice" class="confirm-backdrop" @click.self="closeNotice">
+      <section
+        class="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="notice-title"
+      >
+        <h2 id="notice-title" class="confirm-title">{{ notice }}</h2>
+        <p v-if="isFavoriteLimit" class="confirm-body">
+          새로 담으시려면 이미 담은 매물 중 하나를 먼저 빼주세요.
+        </p>
+
+        <div class="confirm-actions">
+          <button
+            v-if="isFavoriteLimit"
+            class="confirm-cancel"
+            type="button"
+            @click="goToFavorites"
+          >
+            담은 매물 보러 가기
+          </button>
+          <button class="confirm-ok" type="button" @click="closeNotice">
+            알겠어요
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <div
+      v-if="confirmCopy"
+      class="confirm-backdrop"
+      @click.self="cancelPendingAction"
+      @keydown.esc="cancelPendingAction"
+    >
+      <section
+        class="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-body"
+      >
+        <h2 id="confirm-title" class="confirm-title">{{ confirmCopy.title }}</h2>
+        <p id="confirm-body" class="confirm-body">{{ confirmCopy.body }}</p>
+
+        <p v-if="favStore.count" class="confirm-warning">
+          담아두신 매물 <strong>{{ favStore.count }}곳</strong>이 함께 지워져요.
+        </p>
+
+        <div class="confirm-actions">
+          <button
+            ref="cancelButton"
+            class="confirm-cancel"
+            type="button"
+            :disabled="isLeaving"
+            @click="cancelPendingAction"
+          >
+            아니요, 그대로 볼게요
+          </button>
+          <button
+            class="confirm-ok"
+            type="button"
+            :disabled="isLeaving"
+            @click="proceedPendingAction"
+          >
+            {{ confirmCopy.confirm }}
+          </button>
+        </div>
+      </section>
     </div>
   </div>
 </template>
@@ -176,6 +247,9 @@ const MIN_PANEL_HEIGHT = 380;
 const selectedPropertyId = ref(null);
 // 지도에서 핀을 눌러 미니 카드로 띄운 매물. 선택과는 별개다.
 const pinnedId = ref(null);
+
+/** 관심 매물 상한. 비교 화면이 3열 기준이라 그 이상은 담아도 볼 수 없다. */
+const FAVORITE_LIMIT = 3;
 
 const displayedHomes = computed(() => homes.value.slice(0, 5));
 const hasHomes = computed(() => displayedHomes.value.length > 0);
@@ -294,7 +368,75 @@ async function togglePinFavorite(homeId) {
   try {
     await favStore.toggleFavorite(homeId);
   } catch (error) {
-    alert(error?.response?.data?.message || error?.message || '관심 매물을 처리하지 못했습니다.');
+    showNotice(error?.response?.data?.message || error?.message);
+  }
+}
+
+// 관심 매물 담기가 막혔을 때 띄우는 알림. 카드와 지도 핀이 함께 쓴다.
+const notice = ref('');
+
+function showNotice(message) {
+  notice.value = message || '관심 매물을 처리하지 못했어요.';
+}
+
+function closeNotice() {
+  notice.value = '';
+}
+
+// 3곳을 다 채워서 막힌 경우에는 무엇을 해야 하는지까지 알려준다.
+const isFavoriteLimit = computed(() => favStore.count >= FAVORITE_LIMIT);
+
+function goToFavorites() {
+  closeNotice();
+  router.push('/favorite-home');
+}
+
+// 두 동작 모두 담아둔 매물을 지운다. 되돌릴 수 없으므로 먼저 물어본다.
+const pendingAction = ref(null);
+const isLeaving = ref(false);
+
+const CONFIRM_COPY = {
+  restart: {
+    title: '설문조사를 처음부터 다시 할까요?',
+    body: '지금까지 답한 내용이 모두 지워지고 첫 질문부터 시작해요.',
+    confirm: '네, 다시 할게요',
+  },
+  conditions: {
+    title: '추천 조건을 바꿀까요?',
+    body: '집을 팔고 남는 돈은 그대로 두고, 성향·평수·지역만 다시 고르실 수 있어요.',
+    confirm: '네, 바꿀게요',
+  },
+};
+
+const confirmCopy = computed(() =>
+  pendingAction.value ? CONFIRM_COPY[pendingAction.value] : null
+);
+
+function askRestartSurvey() {
+  pendingAction.value = 'restart';
+}
+
+function askChangeConditions() {
+  pendingAction.value = 'conditions';
+}
+
+function cancelPendingAction() {
+  if (isLeaving.value) return;
+  pendingAction.value = null;
+}
+
+async function proceedPendingAction() {
+  if (isLeaving.value) return;
+  isLeaving.value = true;
+  try {
+    if (pendingAction.value === 'restart') {
+      await restartSurvey();
+    } else {
+      changeConditions();
+    }
+  } finally {
+    isLeaving.value = false;
+    pendingAction.value = null;
   }
 }
 
@@ -856,6 +998,95 @@ onBeforeUnmount(() => {
     width: 40px;
     height: 40px;
     font-size: 16px;
+  }
+}
+
+/* 되돌릴 수 없는 동작 앞의 확인창.
+   담아둔 매물이 함께 지워지므로 무엇을 잃는지 먼저 알린다. */
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(43, 40, 34, 0.48);
+}
+.confirm-dialog {
+  width: min(520px, 100%);
+  background: #fff;
+  border-radius: 18px;
+  padding: 32px 32px 26px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  text-align: center;
+}
+.confirm-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #2b2822;
+  word-break: keep-all;
+}
+.confirm-body {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #5f5949;
+  word-break: keep-all;
+}
+/* 잃는 것을 눈에 띄게. 이 한 줄이 확인창을 두는 이유다. */
+.confirm-warning {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff4d6;
+  font-size: 16px;
+  color: #7a5c00;
+  word-break: keep-all;
+}
+.confirm-warning strong {
+  font-weight: 800;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+/* 시니어 대상이라 두 버튼 모두 크게 둔다. */
+.confirm-actions button {
+  flex: 1;
+  padding: 16px 12px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.confirm-cancel {
+  border: 1.5px solid #d8d0be;
+  background: #fff;
+  color: #545045;
+}
+.confirm-cancel:hover:not(:disabled) {
+  background: #faf8f3;
+}
+.confirm-ok {
+  border: 1.5px solid #f0c14b;
+  background: #f5c518;
+  color: #3d3728;
+}
+.confirm-ok:hover:not(:disabled) {
+  background: #e8b800;
+}
+@media (max-width: 520px) {
+  .confirm-actions {
+    flex-direction: column;
   }
 }
 </style>

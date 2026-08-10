@@ -1,118 +1,73 @@
-import { periodOf } from "./portfolioAllocation";
+// 만기 사다리 배분과 생활비 타임라인.
+//
+// 계산식은 백엔드(com.jiphyeonjeon.finance.horizon)에만 있다. 여기는 결과를 받아 두는 곳이다.
+// 금리 정책이 바뀌어도 이 파일은 고칠 게 없다.
+//
+// 쓰는 법: 화면 진입 시 loadHorizonPlan()을 한 번 await 하고, 화면에서는 horizonPlan()을
+// 동기로 읽는다. 아직 안 받아온 상태는 0으로 채운 값이 나오므로 렌더링이 깨지지 않는다.
 
-/**
- * 이자 계산에 쓰는 금리. 실제로 손에 쥐는 건 세후이므로 세후금리가 있으면 그걸 쓰고,
- * 없으면(구버전 서버 응답) 세전으로 떨어진다. 화면 표시도 이 함수를 거쳐야
- * 표에 적힌 금리와 계산 결과가 어긋나지 않는다.
- */
-export function effectiveRate(p) {
-  return p.afterTaxRate ?? p.rate;
+import { reactive } from 'vue'
+import { fetchHorizonPlan } from '@/api/horizonApi'
+
+/** 아직 계산 결과가 없을 때 쓰는 빈 값. 서버 응답과 같은 모양이어야 한다. */
+const EMPTY = Object.freeze({
+  totalFund: 0,
+  monthlyNeed: 0,
+  leftover: 0,
+  segments: Object.freeze([]),
+  timeline: Object.freeze({
+    fundedMonths: 0,
+    spanMonths: 0,
+    totalInterest: 0,
+    segs: Object.freeze([]),
+  }),
+})
+
+const cache = reactive(new Map())
+
+function num(value) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : 0
 }
 
-/**
- * 만기 시 원리금 배수(단리). 변동금리·파킹 버킷은 1(원금 그대로).
- * allocate는 이 값으로 나눠 투자금을 역산하고, buildTimeline은 곱해 되돌린다.
- */
-function growth(p) {
-  return p.fixed ? 1 + (effectiveRate(p) * p.maturity) / 12 : 1;
-}
-
-/**
- * 만기 사다리 배분 (총액 고정).
- * 관심 만기상품 + 월 필요금액 M + 총 투자금 F를 받아, 각 상품에 얼마씩 넣을지 역산한다.
- *   - [0 ~ 첫 만기] 구간은 파킹/CMA 버킷이 담당 (M × 첫만기)
- *   - 중간 상품 i = M × (다음 만기 − 내 만기) ÷ 만기배수
- *     → 이자를 반영해, 만기 시점에 딱 그 구간 생활비가 나오도록 현재 투자금을 역산
- *   - 마지막(가장 긴 만기) 상품 = 남은 전액
- *   - F가 부족하면 이른 구간부터 채우고(greedy) 뒤는 0 → buildTimeline이 gap으로 표시
- *
- * @param {Array} products [{ name, maturity(개월), rate, fixed, ... }] (금액 없음)
- * @param {number} monthlyNeed 월 필요금액(원)
- * @param {number} totalFund 총 투자금(원)
- * @returns {{ segments: Array, leftover: number }}
- *   segments: 파킹 버킷을 맨 앞에 포함한 [{ ...product, invest }] — buildTimeline 입력
- */
-export function allocate(products, monthlyNeed, totalFund) {
-  const sorted = [...products].sort((a, b) => a.maturity - b.maturity);
-  const n = sorted.length;
-  if (n === 0 || monthlyNeed <= 0) return { segments: [], leftover: totalFund };
-
-  let remaining = totalFund;
-
-  // 1) 첫 만기 전 구간 → 파킹/CMA 버킷
-  const firstMaturity = sorted[0].maturity;
-  const parkingAmount = Math.min(remaining, monthlyNeed * firstMaturity);
-  remaining -= parkingAmount;
-
-  const segments = [];
-  if (parkingAmount > 0) {
-    segments.push({
-      name: "파킹통장·CMA",
-      cssType: "park",
-      maturity: 0,
-      fixed: false,
-      rate: 0,
-      invest: parkingAmount,
-    });
+function toRequest(params) {
+  return {
+    monthlyNeed: num(params?.monthlyNeed),
+    totalFund: num(params?.totalFund),
   }
+}
 
-  // 2) 만기상품: 중간은 다음 만기까지 갭, 마지막은 나머지 전액
-  sorted.forEach((p, i) => {
-    const isLast = i === n - 1;
-    const need = isLast
-      ? remaining
-      : Math.min(
-          remaining,
-          // 원 단위 올림 — 만기 수령액이 목표 생활비에 모자라지 않도록(부동소수점 방어)
-          Math.ceil((monthlyNeed * (sorted[i + 1].maturity - p.maturity)) / growth(p)),
-        );
-    remaining -= need;
-    // last: 역산이 아니라 잔액 전액을 받은 상품 (화면에서 "남은 돈 전액"으로 구분 표기)
-    segments.push({ ...p, invest: need, last: isLast });
-  });
-
-  return { segments, leftover: remaining };
+function keyOf(request) {
+  return `${request.monthlyNeed}|${request.totalFund}`
 }
 
 /**
- * 배분된 상품들(invest 보유)을 만기 순서로 이어 붙여 타임라인을 만든다.
- * 확정금리 상품은 만기까지의 단리 이자를 반영한 원리금 기준으로 계산한다.
+ * 아직 계산하지 않은 조합만 서버에 물어본다.
+ * 실패하면 값을 채우지 않고 에러를 그대로 올린다 — 화면이 0원을 진짜 금액처럼 보여주면 안 된다.
  *
- * @param {Array} products [{ name, invest, maturity, rate, fixed, cssType? }]
- * @param {number} monthlyNeed 월 필요금액(원)
+ * 관심상품 목록이 바뀌면 같은 금액 조합이어도 답이 달라지므로 resetHorizonPlans()로 비운다.
  */
-export function buildTimeline(products, monthlyNeed) {
-  const sorted = [...products].sort((a, b) => a.maturity - b.maturity);
-  let cursor = 0;
-  const segs = [];
-  let funded = 0;
-  let interest = 0;
+export async function loadHorizonPlan(params) {
+  const request = toRequest(params)
+  const key = keyOf(request)
+  if (cache.has(key)) return cache.get(key)
 
-  for (const p of sorted) {
-    const principal = p.invest * growth(p);
-    const months = Math.floor(principal / monthlyNeed);
-    cursor = Math.max(cursor, p.maturity);
-    interest += principal - p.invest;
-
-    if (months > 0) {
-      // invest·rate·maturity·favoriteId·last를 그대로 실어 화면이 산정 근거를 조인 없이 읽게 한다
-      segs.push({
-        ...p,
-        type: p.cssType || periodOf(p.maturity).css,
-        from: cursor + 1,
-        to: cursor + months,
-        months,
-        amount: principal,
-      });
-      funded += months;
-      cursor += months;
-    }
-  }
-
-  return { segs, funded, span: cursor, interest };
+  const plan = await fetchHorizonPlan(request)
+  cache.set(key, plan)
+  return plan
 }
 
-/** 개월 수 → "N년 M개월" 표기 (horizon/summary 공용) */
+/** 계산 결과를 동기로 읽는다. 아직 안 받아왔으면 0으로 채운 값. */
+export function horizonPlan(params) {
+  return cache.get(keyOf(toRequest(params))) ?? EMPTY
+}
+
+/** 관심상품 배분을 저장한 뒤처럼, 서버 쪽 입력이 바뀌었을 때 부른다. */
+export function resetHorizonPlans() {
+  cache.clear()
+}
+
+/** 개월 수 → "N년 M개월" 표기 (horizon/summary 공용). 표시 서식이라 서버가 알 바 아니다. */
 export function dur(m) {
   if (m >= 600) return "50년 이상";
   const y = Math.floor(m / 12);

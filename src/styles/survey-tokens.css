@@ -1,5 +1,3 @@
-/* Design tokens + component classes for the downsizing survey wizard.
-   Import once in main.js: import './styles/survey-tokens.css' */
 
 :root {
   --kb-yellow: #ffcc00;
@@ -25,10 +23,10 @@
 }
 
 .survey-shell {
-  max-width: 640px;
+
+  max-width: 880px;
   margin: 0 auto;
-  /* 노트북(높이 800px 안팎)에서 스크롤이 생기지 않도록 상하 여백을 화면 높이에 맞춘다.
-     큰 화면에서는 기존과 같은 여백(32/60px)을 유지한다. */
+
   padding: clamp(10px, 1.8vh, 32px) 20px clamp(10px, 2.2vh, 60px);
   font-family:
     "Pretendard",
@@ -36,19 +34,15 @@
     -apple-system,
     sans-serif;
   color: var(--text-dark);
-  /* senior-friendly baseline: generous size + line-height */
+
   font-size: 17px;
   line-height: 1.55;
 }
 
 .survey-card {
-  background: rgba(255, 255, 255, 0.98);
-  border-radius: 20px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
-  padding: clamp(16px, 2.4vh, 32px) 28px clamp(14px, 2.2vh, 28px);
+  padding: clamp(20px, 3vh, 44px) 0 clamp(16px, 2.4vh, 36px);
 }
 
-/* 추천 조건만 다시 설정할 때는 카드에 시선이 모이도록 화면 중앙에 배치합니다. */
 .survey-shell.condition-edit {
   min-height: calc(100vh - 70px);
   display: flex;
@@ -123,11 +117,18 @@
 
 .step-title {
   font-weight: 800;
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1.28;
   text-align: center;
+
+  white-space: nowrap;
   margin: clamp(8px, 1.6vh, 26px) 0 6px;
   color: var(--text-dark);
+}
+@media (max-width: 720px) {
+  .step-title {
+    white-space: normal;
+  }
 }
 .step-desc {
   text-align: center;
@@ -334,15 +335,27 @@
   font-size: 14px;
   color: var(--text-muted);
 }
+
 .payoff-box {
   background: #fbf6e4;
   border-radius: 14px;
   padding: 16px;
   margin-top: 20px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
+  gap: 8px;
   color: var(--kb-yellow-deep);
+}
+.payoff-label {
+  flex-shrink: 0;
+}
+
+.payoff-amount {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
 }
 .payoff-box b {
   font-size: 20px;
@@ -517,9 +530,6 @@
   color: var(--btn-text);
 }
 
-/* ---------- 피그마 신규 6단계용 추가 클래스 ---------- */
-
-/* 1·2단계 상단 노란 안내 배너 */
 .info-banner {
   background: var(--kb-yellow-soft);
   border-radius: 12px;
@@ -531,16 +541,21 @@
   margin-bottom: 20px;
 }
 
-/* 이전 / 다음 2단 버튼 */
 .btn-row {
   display: flex;
-  gap: 14px;
+  justify-content: flex-end;
+  gap: 12px;
   margin-top: clamp(16px, 2.8vh, 32px);
 }
+
 .btn-row .primary-btn,
 .btn-row .secondary-btn {
   margin-top: 0;
-  flex: 1;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 200px;
+  padding: clamp(14px, 2.2vh, 18px) 32px;
+  font-size: 18px;
 }
 .secondary-btn {
   width: 100%;
@@ -557,7 +572,6 @@
   outline-offset: 2px;
 }
 
-/* 금액 입력 아래 한글 환산 문구 */
 .field-help {
   color: #b39b2e;
   font-weight: 700;
@@ -565,7 +579,6 @@
   margin-top: 6px;
 }
 
-/* Bootstrap form-control 위에 얹는 금액 입력 스킨 */
 .amount-input.form-control {
   border: 2px solid #e0cb55;
   border-right: none;
@@ -576,8 +589,7 @@
   text-align: right;
   color: var(--text-dark);
 }
-/* Bootstrap의 파란 focus ring을 걷어내는 대신 또렷한 초점 표시를 남긴다.
-   기본 테두리도 노란색이라 border-color만으로는 포커스가 구분되지 않는다. */
+
 .amount-input.form-control:focus {
   border-color: var(--kb-yellow);
   box-shadow: none;
@@ -586,7 +598,7 @@
   outline: 3px solid #1f2937;
   outline-offset: 2px;
 }
-/* 초점 표시는 "원" 단위까지 감싸도록 input-group 전체에 준다. */
+
 .input-group:focus-within {
   outline: 3px solid #1f2937;
   outline-offset: 2px;
@@ -608,7 +620,6 @@
   border-color: var(--jh-danger, #ff4d4f);
 }
 
-/* 2단계 셀렉트 */
 .survey-select.form-select {
   border: 1.5px solid var(--card-border);
   border-radius: 14px;
@@ -628,13 +639,10 @@
   margin-bottom: clamp(4px, 0.9vh, 8px);
 }
 
-/* 금액 입력칸 사이 간격. 화면이 낮으면 함께 줄어든다. */
 .amount-gap {
   margin-top: clamp(12px, 2.4vh, 24px);
 }
 
-/* 세로 720px 안팎(구형 노트북·창 분할)에서도 스크롤 없이 들어가도록
-   본문 폰트와 여백을 한 단계 더 줄인다. 시니어 가독성 하한을 지키는 선이다. */
 @media (max-height: 760px) {
   .survey-shell {
     font-size: 16px;
@@ -681,7 +689,6 @@
   }
 }
 
-/* 3단계 계산 결과 카드 */
 .calc-card {
   background: var(--kb-yellow-soft);
   border-radius: 16px;
@@ -714,6 +721,18 @@
   font-weight: 600;
   text-decoration: underline;
 }
+
+.step-title,
+.step-desc,
+.result-note,
+.result-label,
+.field-help,
+.footnote,
+.payoff-label,
+.payoff-amount {
+  word-break: keep-all;
+}
+
 .calc-body {
   background: #fdf8dd;
   border-radius: 10px;
@@ -722,17 +741,19 @@
   font-size: 13.5px;
   line-height: 1.7;
   color: #6b5a20;
+
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .calc-body p {
   margin: 0;
 }
 
-/* 2단계 각주 + 면책 문구 */
 .footnote {
   margin-top: clamp(12px, 2vh, 26px);
-  font-size: 12.5px;
+  font-size: 15px;
   line-height: 1.5;
-  color: #9aa0a6;
+  color: #6b6f76;
 }
 .footnote strong {
   display: block;
@@ -741,15 +762,14 @@
 }
 .disclaimer {
   margin-top: clamp(10px, 1.6vh, 18px);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.55;
-  color: #b0a98f;
+  color: #7a7364;
 }
 .disclaimer p {
   margin: 0;
 }
 
-/* 시군구 버튼. 글자 수가 달라도 칸이 흐트러지지 않게 3열 고정 그리드로 깐다 */
 .sigungu-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -762,8 +782,6 @@
   white-space: nowrap;
 }
 
-/* 조건에 맞는 매물이 0개인 지역. 목록에서 빼지 않고 흐리게 두어
-   "이 동네는 지금 조건으로는 없다"는 것을 보여준다. */
 .region-chip.sold-out {
   border-style: dashed;
   background: #f6f5f2;
@@ -772,7 +790,6 @@
   cursor: not-allowed;
 }
 
-/* 6단계 매물 수 + 선택 안내 배너 */
 .region-count {
   margin-left: 5px;
   font-weight: 400;
@@ -792,13 +809,11 @@
   color: var(--kb-yellow-deep);
 }
 
-/* Bootstrap invalid-feedback을 토큰 톤에 맞춘다 */
 .survey-shell .invalid-feedback {
   font-size: 13px;
   font-weight: 600;
 }
 
-/* ---------- 2단계 매도 결과 카드 ---------- */
 .result-card {
   background: #fdf6d8;
   border-radius: 14px;
@@ -806,44 +821,132 @@
   margin-top: clamp(6px, 1.1vh, 14px);
 }
 
-/* 참고 자료 접이식. 펼치기 전에는 한 줄만 차지한다. */
+.field-block {
+  margin-bottom: clamp(10px, 2vh, 24px);
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(12px, 2vw, 24px);
+}
+@media (max-width: 640px) {
+  .field-pair {
+    grid-template-columns: 1fr;
+  }
+}
+.field-block--last {
+  margin-bottom: clamp(4px, 0.8vh, 8px);
+}
+
 .survey-notes {
-  margin-top: clamp(10px, 1.8vh, 20px);
+  margin-top: clamp(6px, 1vh, 14px);
 }
-.survey-notes > summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text-muted);
-  list-style: none;
+.survey-notes .footnote {
+  margin-top: clamp(4px, 0.8vh, 10px);
+  line-height: 1.4;
 }
-.survey-notes > summary::-webkit-details-marker {
-  display: none;
+.survey-notes .disclaimer {
+  margin-top: clamp(4px, 0.8vh, 10px);
+  line-height: 1.4;
 }
-.survey-notes > summary::before {
-  content: "▸ ";
+.result-sheet {
+  background: #fdf6d8;
+  border-radius: 16px;
+  padding: clamp(6px, 1vh, 12px) clamp(18px, 2.4vw, 28px);
+  margin-top: clamp(10px, 1.8vh, 22px);
 }
-.survey-notes[open] > summary::before {
-  content: "▾ ";
+.sheet-row {
+  padding: clamp(12px, 1.9vh, 20px) 0;
+  border-bottom: 1px solid rgba(140, 90, 27, 0.16);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-.survey-notes > summary:hover {
+.sheet-row:last-child {
+  border-bottom: 0;
+}
+.sheet-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sheet-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 17px;
   color: var(--text-dark);
 }
+.sheet-value {
+  min-width: 0;
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--text-dark);
+}
+.sheet-value.is-minus {
+  color: var(--kb-yellow-deep);
+}
+.sheet-note {
+  width: 100%;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--kb-yellow-deep);
+  word-break: keep-all;
+}
+.sheet-row .calc-toggle {
+  margin-top: 8px;
+}
+.sheet-row .calc-body {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.62);
+}
+.sheet-row--total {
+  margin: 0 calc(-1 * clamp(18px, 2.4vw, 28px));
+  padding: clamp(14px, 2.2vh, 22px) clamp(18px, 2.4vw, 28px);
+  border-top: 2px solid rgba(140, 90, 27, 0.34);
+  border-radius: 0 0 16px 16px;
+  background: rgba(255, 204, 0, 0.24);
+}
+.sheet-row--total .sheet-label {
+  font-size: 18px;
+}
+.sheet-row--total .sheet-value {
+  font-size: 26px;
+}
+
 .result-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
+
 .result-label {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 17px;
   color: var(--text-dark);
 }
+
 .result-value {
+  min-width: 0;
+  text-align: right;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   font-weight: 800;
-  font-size: 18px;
+
+  font-size: 22px;
   color: var(--text-dark);
-  white-space: nowrap;
 }
 .result-note {
   margin: clamp(4px, 0.8vh, 8px) 0 0;
