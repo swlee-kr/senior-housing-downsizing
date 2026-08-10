@@ -1,6 +1,10 @@
+
+export const MAX_AMOUNT = 999_999_999_999;
+
 export const MESSAGES = {
   purchasePrice: "실거래가를 입력해주세요.",
   expectedSalePrice: "팔고 싶은 가격을 입력해주세요.",
+  amountTooLarge: "금액이 너무 커요. 9,999억 이하로 입력해주세요.",
   holdingYears: "보유기간을 선택해주세요.",
   residenceYears: "거주기간을 선택해주세요.",
   residenceOverHolding: "거주기간은 보유기간보다 길 수 없어요.",
@@ -18,6 +22,12 @@ function isPositiveAmount(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
+function amountOverLimit(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > MAX_AMOUNT
+    ? MESSAGES.amountTooLarge
+    : "";
+}
+
 function isSelectedYears(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
@@ -26,9 +36,13 @@ export function validateSalePrice({ purchasePrice, expectedSalePrice } = {}) {
   const errors = {};
   if (!isPositiveAmount(purchasePrice)) {
     errors.purchasePrice = MESSAGES.purchasePrice;
+  } else if (amountOverLimit(purchasePrice)) {
+    errors.purchasePrice = MESSAGES.amountTooLarge;
   }
   if (!isPositiveAmount(expectedSalePrice)) {
     errors.expectedSalePrice = MESSAGES.expectedSalePrice;
+  } else if (amountOverLimit(expectedSalePrice)) {
+    errors.expectedSalePrice = MESSAGES.amountTooLarge;
   }
   return errors;
 }
@@ -64,6 +78,8 @@ export function validateReserveBudget({ reserveAmount, netProceeds } = {}) {
     reserveAmount < 0
   ) {
     errors.reserveAmount = MESSAGES.reserveAmount;
+  } else if (amountOverLimit(reserveAmount)) {
+    errors.reserveAmount = MESSAGES.amountTooLarge;
   } else if (
     typeof netProceeds === "number" &&
     Number.isFinite(netProceeds) &&
@@ -92,6 +108,8 @@ export function validateMortgage({
     mortgageBalance <= 0
   ) {
     errors.mortgageBalance = MESSAGES.mortgageBalance;
+  } else if (amountOverLimit(mortgageBalance)) {
+    errors.mortgageBalance = MESSAGES.amountTooLarge;
   } else if (
     typeof netProceeds === "number" &&
     Number.isFinite(netProceeds) &&

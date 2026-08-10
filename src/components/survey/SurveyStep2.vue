@@ -59,63 +59,79 @@ function submit() {
 
     <h2 class="step-title">내집에 대해서 좀더 알려주세요</h2>
 
-    <div class="mb-4">
-      <label for="survey-holding-years" class="form-label survey-label">
-        보유기간
-      </label>
-      <select
-        id="survey-holding-years"
-        class="form-select survey-select"
-        :class="{ 'is-invalid': !!shownError('holdingYears') }"
-        :value="holdingYears === null ? '' : String(holdingYears)"
-        @change="holdingYears = toYears($event)"
-      >
-        <option value="">선택해주세요</option>
-        <option v-for="o in YEAR_OPTIONS" :key="o.value" :value="o.value">
-          {{ o.label }}
-        </option>
-      </select>
-      <div v-if="shownError('holdingYears')" class="invalid-feedback d-block">
-        {{ shownError("holdingYears") }}
+    <div class="field-pair">
+      <div class="field-block">
+        <label for="survey-holding-years" class="form-label survey-label">
+          보유기간
+        </label>
+        <select
+          id="survey-holding-years"
+          class="form-select survey-select"
+          :class="{ 'is-invalid': !!shownError('holdingYears') }"
+          :value="holdingYears === null ? '' : String(holdingYears)"
+          @change="holdingYears = toYears($event)"
+        >
+          <option value="">선택해주세요</option>
+          <option v-for="o in YEAR_OPTIONS" :key="o.value" :value="o.value">
+            {{ o.label }}
+          </option>
+        </select>
+        <div v-if="shownError('holdingYears')" class="invalid-feedback d-block">
+          {{ shownError("holdingYears") }}
+        </div>
+      </div>
+
+      <div class="field-block">
+        <label for="survey-residence-years" class="form-label survey-label">
+          거주기간
+        </label>
+        <select
+          id="survey-residence-years"
+          class="form-select survey-select"
+          :class="{ 'is-invalid': !!shownError('residenceYears') }"
+          :value="residenceYears === null ? '' : String(residenceYears)"
+          @change="residenceYears = toYears($event)"
+        >
+          <option value="">선택해주세요</option>
+          <option v-for="o in YEAR_OPTIONS" :key="o.value" :value="o.value">
+            {{ o.label }}
+          </option>
+        </select>
+        <div v-if="shownError('residenceYears')" class="invalid-feedback d-block">
+          {{ shownError("residenceYears") }}
+        </div>
       </div>
     </div>
 
-    <div class="mb-4">
-      <label for="survey-residence-years" class="form-label survey-label">
-        거주기간
-      </label>
-      <select
-        id="survey-residence-years"
-        class="form-select survey-select"
-        :class="{ 'is-invalid': !!shownError('residenceYears') }"
-        :value="residenceYears === null ? '' : String(residenceYears)"
-        @change="residenceYears = toYears($event)"
-      >
-        <option value="">선택해주세요</option>
-        <option v-for="o in YEAR_OPTIONS" :key="o.value" :value="o.value">
-          {{ o.label }}
-        </option>
-      </select>
-      <div v-if="shownError('residenceYears')" class="invalid-feedback d-block">
-        {{ shownError("residenceYears") }}
-      </div>
-    </div>
-
-    <div class="mb-2">
-      <label for="survey-regulated-area" class="form-label survey-label">
+    <div class="field-block field-block--last">
+      <span class="form-label survey-label" id="survey-regulated-area-label">
         조정대상지역 주택인가요?
-      </label>
-      <select
-        id="survey-regulated-area"
-        class="form-select survey-select"
-        :class="{ 'is-invalid': !!shownError('isRegulatedArea') }"
-        :value="isRegulatedArea === null ? '' : String(isRegulatedArea)"
-        @change="isRegulatedArea = toRegulated($event)"
+      </span>
+      <div
+        class="toggle-pair"
+        role="group"
+        aria-labelledby="survey-regulated-area-label"
       >
-        <option value="">선택해주세요</option>
-        <option value="false">아니요</option>
-        <option value="true">예</option>
-      </select>
+        <button
+          id="survey-regulated-area"
+          type="button"
+          class="toggle-opt"
+          :class="{ on: isRegulatedArea === false }"
+          :aria-pressed="isRegulatedArea === false"
+          @click="isRegulatedArea = false"
+        >
+          아니요
+        </button>
+        <button
+          type="button"
+          class="toggle-opt"
+          :class="{ on: isRegulatedArea === true }"
+          :aria-pressed="isRegulatedArea === true"
+          @click="isRegulatedArea = true"
+        >
+          예
+        </button>
+      </div>
       <div
         v-if="shownError('isRegulatedArea')"
         class="invalid-feedback d-block"
@@ -124,11 +140,7 @@ function submit() {
       </div>
     </div>
 
-    <!-- 참고 자료라 기본은 접어둔다. 펼치지 않아도 다음으로 넘어갈 수 있고,
-         화면이 낮은 노트북에서 세로 스크롤이 생기지 않는다. -->
-    <details class="survey-notes">
-      <summary>조정대상지역 목록과 세금 안내 보기</summary>
-
+    <div class="survey-notes">
       <div class="footnote">
         <strong>조정대상지역</strong>
         <div v-for="line in REGULATED_AREAS" :key="line">{{ line }}</div>
@@ -137,7 +149,7 @@ function submit() {
       <div class="disclaimer">
         <p v-for="line in TAX_DISCLAIMER" :key="line">{{ line }}</p>
       </div>
-    </details>
+    </div>
 
     <div class="btn-row">
       <button type="button" class="secondary-btn" @click="emit('prev')">

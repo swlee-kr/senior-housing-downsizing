@@ -51,7 +51,7 @@ function submit() {
 
 <template>
   <div>
-    <h2 class="step-title">새로 살 집,<br />무엇이 가장 마음 쓰이세요?</h2>
+    <h2 class="step-title">새로 살 집, 무엇이 가장 마음 쓰이세요?</h2>
 
     <button
       v-for="p in PROFILES"
