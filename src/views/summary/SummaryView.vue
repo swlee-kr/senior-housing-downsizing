@@ -195,14 +195,13 @@ import PdfReport from './PdfReport.vue'
 import { preparePdfCapture } from '@/utils/pdfCapture'
 import { fitCanvasToA4 } from '@/utils/pdfLayout'
 import { generateActionPlan } from '@/utils/openaiSummary'
-import { fetchFavoriteProducts } from '@/api/financeApi'
 import { getFavoriteProperties } from '@/api/favoriteApi'
 import { PATHS } from '@/router/paths'
 import { useRecommendationStore } from '@/stores/recommendation'
 import { useSurveyStore } from '@/stores/survey'
 import { authStore } from '@/stores/authStore'
-import { periodOf } from '@/utils/finance/portfolioAllocation'
-import { buildTimeline, dur } from '@/utils/finance/horizonTimeline'
+import { dur, loadHorizonPlan } from '@/utils/finance/horizonTimeline'
+import { periodByCode } from '@/utils/finance/portfolioAllocation'
 import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost'
 import { toPyeong } from '@/utils/area'
 import '@/styles/survey-tokens.css'
@@ -266,6 +265,7 @@ const financePlan = ref({
   investable: 0,
   monthlyNeed: 0,
   items: [],
+  timeline: { fundedMonths: 0, spanMonths: 0, totalInterest: 0, segs: [] },
 })
 
 const data = computed(() => ({
@@ -296,7 +296,7 @@ const aiLoading = ref(false)
 // 포트폴리오 배분: DB에 저장된 관심상품 배분(금액/비율)을 조회해서 구성
 const portfolioItems = ref([])
 const portfolioMonthlyNeed = ref(0)
-// 이자 반영 기준 지속 기간 — horizon과 같은 buildTimeline으로 계산해 숫자가 어긋나지 않게 한다
+// 이자 반영 기준 지속 기간 — horizon 화면과 같은 서버 응답을 읽어 숫자가 어긋나지 않게 한다
 const fundedMonths = ref('')
 const loadError = ref('')
 
@@ -320,6 +320,8 @@ function buildFinancePlan() {
     investable: rec.investAmount,
     monthlyNeed: rec.monthlyNeed,
     items: [],
+    // 간트 구간도 서버가 준 걸 그대로 그린다. PdfReport가 다시 계산하지 않는다.
+    timeline: { fundedMonths: 0, spanMonths: 0, totalInterest: 0, segs: [] },
   }
   portfolioMonthlyNeed.value = rec.monthlyNeed
 }
@@ -347,64 +349,43 @@ onMounted(async () => {
   buildFinancePlan()
 
   try {
-    const favorites = await fetchFavoriteProducts()
-    const totalFund = rec.investAmount
-    if (totalFund <= 0) return
+    if (rec.investAmount <= 0) return
 
-    const allocated = favorites
-      .filter((f) => f.amount != null)
-      .map((f) => {
-        // horizon과 동일하게 서버가 정한 대표금리·세후금리를 그대로 쓴다
-        const rate = Number(f.rate)
-        const afterTax = f.afterTaxRate == null ? null : Number(f.afterTaxRate)
-        return {
-          name: f.productName,
-          tag: `${periodOf(f.termMonths).short} · ${RISK_LABELS[f.productRiskGrade] || f.productRiskGrade || ''}`,
-          description:
-            `${f.termMonths}개월 · 연 ${rate.toFixed(1)}%` +
-            (afterTax == null ? '' : ` (세후 ${afterTax.toFixed(2)}%)`),
-          maturityMonths: f.termMonths || 0,
-          rate: rate / 100,
-          afterTaxRate: afterTax == null ? null : afterTax / 100,
-          fixed: !!f.fixed,
-          invest: Number(f.amount),
-          percent: Math.round(Number(f.percent)),
-        }
-      })
-      .sort((a, b) => a.maturityMonths - b.maturityMonths)
+    // 만기 사다리 배분·지속 기간은 서버가 계산한다. 파킹 버킷도 응답에 들어 있어
+    // 여기서 잔액으로 되살리지 않는다 — 그러다 horizon 화면과 금액이 어긋났었다.
+    const plan = await loadHorizonPlan({
+      monthlyNeed: portfolioMonthlyNeed.value,
+      totalFund: rec.investAmount,
+    })
 
-    const parking = totalFund - allocated.reduce((s, it) => s + it.invest, 0)
-    portfolioItems.value = parking > 0
-      ? [{
-          name: '파킹통장·CMA',
-          tag: '즉시 인출',
-          description: '첫 상품 만기 전 생활비 커버',
-          maturityMonths: 0,
-          rate: 0,
-          fixed: false,
-          invest: parking,
-          percent: Math.round((parking / totalFund) * 100),
-        }, ...allocated]
-      : allocated
+    const items = plan.segments.map(toPortfolioItem)
 
-    const { funded } = buildTimeline(
-      portfolioItems.value.map((it) => ({
-        maturity: it.maturityMonths,
-        rate: it.rate,
-        afterTaxRate: it.afterTaxRate,
-        fixed: it.fixed,
-        invest: it.invest,
-      })),
-      portfolioMonthlyNeed.value,
-    )
-    fundedMonths.value = dur(funded)
-
-    // PDF도 화면과 같은 실제 배분 결과를 그리도록 연결
-    if (portfolioItems.value.length) financePlan.value.items = portfolioItems.value
+    // 이 화면은 그린 그대로 PDF가 되므로 값이 다 찬 뒤에 한꺼번에 넣는다.
+    portfolioItems.value = items
+    fundedMonths.value = dur(plan.timeline.fundedMonths)
+    financePlan.value = { ...financePlan.value, items, timeline: plan.timeline }
   } catch (e) {
-    console.warn('포트폴리오 배분 조회 실패', e)
+    // 0원짜리 보고서가 PDF로 남는 것보다 못 그렸다고 말하는 게 낫다.
+    console.error('포트폴리오 배분 조회 실패', e)
+    loadError.value = '금융상품 배분을 불러오지 못했습니다.'
   }
 })
+
+// 서버 배분 결과 → 화면·PDF가 그리는 모양. 금액·비율은 그대로 쓰고 표시 문구만 만든다.
+function toPortfolioItem(segment) {
+  const period = periodByCode(segment.periodCode)
+  const risk = RISK_LABELS[segment.productRiskGrade] || segment.productRiskGrade || ''
+  return {
+    name: segment.name,
+    tag: risk ? `${period.short} · ${risk}` : period.short,
+    periodCode: segment.periodCode,
+    maturityMonths: segment.maturityMonths,
+    invest: segment.invest,
+    // 저장·정확도는 서버의 소수 2자리를 쓰고, 화면에는 정수로만 보여준다.
+    // horizon 화면도 같은 값을 같은 규칙으로 반올림한다.
+    percent: Math.round(Number(segment.percent)),
+  }
+}
 
 function formatKRW(value) {
   const eok = Math.floor(value / 1_0000_0000)
@@ -415,8 +396,7 @@ function formatKRW(value) {
 }
 
 function dotColor(item) {
-  if (!item || item.maturityMonths === 0) return 'park'
-  return periodOf(item.maturityMonths).css
+  return periodByCode(item?.periodCode).css
 }
 
 async function downloadPdf() {

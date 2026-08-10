@@ -13,3 +13,17 @@ export function periodOf(months) {
   const m = months || 0;
   return PERIOD_OPTIONS.find((o) => m <= o.maxMonths) ?? PERIOD_OPTIONS[PERIOD_OPTIONS.length - 1];
 }
+
+// 파킹통장·CMA 버킷은 상품이 아니라 위 표에 없다. 서버가 periodCode "PARK"로 내려준다.
+const PARK = { code: "PARK", short: "즉시 인출", css: "park" };
+
+/**
+ * 서버가 준 periodCode → 표시 정보(라벨·색).
+ *
+ * 개월 수로 구간을 다시 판정하지 않는다. 경계값은 백엔드 한 곳에서만 정하고
+ * 여기서는 코드를 색·라벨로 옮기기만 한다 — 두 벌이어도 어긋날 수 없다.
+ */
+export function periodByCode(code) {
+  if (code === PARK.code) return PARK;
+  return PERIOD_OPTIONS.find((o) => o.code === code) ?? PARK;
+}

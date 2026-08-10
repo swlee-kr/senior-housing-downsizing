@@ -1,116 +1,88 @@
-import { describe, expect, it } from "vitest";
-import { allocate, buildTimeline, effectiveRate } from "./horizonTimeline";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const M = 1_000_000; // 월 100만원
+// 계산식은 백엔드로 갔다. 여기서 검증할 건 "언제 서버를 부르고 언제 안 부르는지"다.
+// 세율·이자 계산 기준값은 백엔드 HorizonPlannerTest 로 옮겼다.
+vi.mock("@/api/horizonApi", () => ({ fetchHorizonPlan: vi.fn() }));
 
-// 만기 6/12/36개월 상품 (금액 없음 — allocate가 역산)
-const products = [
-  { name: "단기예금", maturity: 6, rate: 0.03, fixed: true },
-  { name: "만기매칭ETF", maturity: 12, rate: 0.04, fixed: true },
-  { name: "만기매칭채권", maturity: 36, rate: 0.05, fixed: true },
-];
+import { fetchHorizonPlan } from "@/api/horizonApi";
+import { dur, horizonPlan, loadHorizonPlan, resetHorizonPlans } from "./horizonTimeline";
 
-// 화면에 "세후 2.54%"라고 써놓고 계산은 세전으로 돌리면 안 된다.
-describe("effectiveRate (이자 계산에 쓰는 금리)", () => {
-  it("세후 금리가 있으면 그걸 쓰고, 없으면 세전으로 떨어진다", () => {
-    expect(effectiveRate({ rate: 0.03, afterTaxRate: 0.0254 })).toBe(0.0254);
-    expect(effectiveRate({ rate: 0.03 })).toBe(0.03);
-    expect(effectiveRate({ rate: 0.03, afterTaxRate: null })).toBe(0.03);
+const PLAN = {
+  totalFund: 50_000_000,
+  monthlyNeed: 1_000_000,
+  leftover: 0,
+  segments: [{ favoriteId: null, name: "파킹통장·CMA", kind: "park", invest: 6_000_000 }],
+  timeline: { fundedMonths: 53, spanMonths: 53, totalInterest: 3_263_509, segs: [] },
+};
+
+beforeEach(() => {
+  resetHorizonPlans();
+  vi.mocked(fetchHorizonPlan).mockReset();
+  vi.mocked(fetchHorizonPlan).mockResolvedValue(PLAN);
+});
+
+describe("loadHorizonPlan (캐시)", () => {
+  it("같은 금액 조합이면 두 번째부터는 서버를 부르지 않는다", async () => {
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+
+    expect(fetchHorizonPlan).toHaveBeenCalledTimes(1);
   });
 
-  it("세후 금리로 계산하면 같은 생활비를 대려고 더 많이 투자해야 한다", () => {
-    const pre = allocate(products, M, 50_000_000);
-    const post = allocate(
-      products.map((p) => ({ ...p, afterTaxRate: p.rate * 0.846 })),
-      M,
-      50_000_000,
-    );
-    // 이자가 덜 붙으니 중간 상품의 역산 투자금이 커진다
-    expect(post.segments[1].invest).toBeGreaterThan(pre.segments[1].invest);
-    expect(post.segments[2].invest).toBeGreaterThan(pre.segments[2].invest);
+  it("금액이 하나라도 다르면 다시 부른다", async () => {
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+    await loadHorizonPlan({ monthlyNeed: 2_000_000, totalFund: 50_000_000 });
+    await loadHorizonPlan({ monthlyNeed: 2_000_000, totalFund: 60_000_000 });
+
+    expect(fetchHorizonPlan).toHaveBeenCalledTimes(3);
+  });
+
+  it("숫자가 아닌 값은 0으로 보낸다 — 화면이 빈 입력을 그대로 흘려도 요청은 성립한다", async () => {
+    await loadHorizonPlan({ monthlyNeed: undefined, totalFund: null });
+
+    expect(fetchHorizonPlan).toHaveBeenCalledWith({ monthlyNeed: 0, totalFund: 0 });
+  });
+
+  it("실패하면 캐시를 채우지 않고 에러를 올린다 — 0원을 진짜 금액처럼 보여주면 안 된다", async () => {
+    vi.mocked(fetchHorizonPlan).mockRejectedValueOnce(new Error("500"));
+
+    await expect(
+      loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 }),
+    ).rejects.toThrow("500");
+    expect(horizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 }).timeline.fundedMonths)
+      .toBe(0);
+  });
+
+  it("resetHorizonPlans 뒤에는 다시 부른다 — 관심상품이 바뀌면 답도 달라진다", async () => {
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+    resetHorizonPlans();
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+
+    expect(fetchHorizonPlan).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("allocate (만기 사다리, 총액 고정)", () => {
-  it("파킹 버킷 + 중간 상품은 만기갭을 이자로 역산, 마지막은 나머지 전액", () => {
-    // F = 5000만. 파킹 600(이자 없음) / 단기예금 600÷1.015 / ETF 2400÷1.04 / 채권 나머지
-    const { segments } = allocate(products, M, 50_000_000);
-    expect(segments[0]).toMatchObject({ cssType: "park", invest: 6_000_000 });
-    expect(segments[1]).toMatchObject({ name: "단기예금", invest: 5_911_331 });
-    expect(segments[2]).toMatchObject({ name: "만기매칭ETF", invest: 23_076_924 });
-    expect(segments[3]).toMatchObject({ name: "만기매칭채권", invest: 15_011_745 });
+describe("horizonPlan (동기 읽기)", () => {
+  it("받아온 뒤에는 서버 응답을 그대로 돌려준다", async () => {
+    await loadHorizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
+
+    expect(horizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 })).toEqual(PLAN);
   });
 
-  it("역산한 투자금의 만기 수령액이 담당 구간 생활비 이상이다", () => {
-    const { segments } = allocate(products, M, 50_000_000);
-    // 마지막 상품은 잔액 전액이라 역산 대상이 아님 → 중간 상품만 검증
-    for (const [i, gapMonths] of [[1, 6], [2, 24]]) {
-      const p = segments[i];
-      const atMaturity = p.invest * (1 + (p.rate * p.maturity) / 12);
-      expect(atMaturity).toBeGreaterThanOrEqual(M * gapMonths);
-      expect(atMaturity).toBeLessThan(M * gapMonths + M); // 한 달치 넘게 과투자하지 않음
-    }
-  });
+  it("아직 안 받아왔으면 0으로 채운 값이라 렌더링이 깨지지 않는다", () => {
+    const plan = horizonPlan({ monthlyNeed: 1_000_000, totalFund: 50_000_000 });
 
-  it("총액을 다 배분한다 (leftover 0)", () => {
-    const { segments, leftover } = allocate(products, M, 50_000_000);
-    const sum = segments.reduce((s, x) => s + x.invest, 0);
-    expect(sum).toBe(50_000_000);
-    expect(leftover).toBe(0);
-  });
-
-  it("F가 부족하면 이른 구간부터 채우고 뒤는 0", () => {
-    // F = 1000만: 파킹 600 다 채우고, 단기예금에 400만 남음(필요액 미만) → ETF/채권 0
-    const { segments } = allocate(products, M, 10_000_000);
-    expect(segments[0].invest).toBe(6_000_000); // 파킹
-    expect(segments[1].invest).toBe(4_000_000); // 단기예금(부족)
-    expect(segments[2].invest).toBe(0);
-    expect(segments[3].invest).toBe(0);
+    expect(plan.segments).toEqual([]);
+    expect(plan.timeline.segs).toEqual([]);
+    expect(plan.timeline.fundedMonths).toBe(0);
   });
 });
 
-describe("allocate + buildTimeline", () => {
-  it("충분한 총액이면 끊기지 않고 이어진다", () => {
-    const { segments } = allocate(products, M, 50_000_000);
-    const { funded } = buildTimeline(segments, M);
-    // 파킹6 + 단기예금6 + ETF24 + 채권17(이자 반영) = 53개월
-    expect(funded).toBe(53);
-  });
-
-  it("파킹 버킷이 [0~첫만기]를 채운다", () => {
-    const { segments } = allocate(products, M, 50_000_000);
-    const { segs } = buildTimeline(segments, M);
-    expect(segs[0]).toMatchObject({ type: "park", from: 1, to: 6 });
-  });
-
-  it("중간 상품은 자기 만기부터 다음 만기까지 정확히 이어진다", () => {
-    const { segments } = allocate(products, M, 50_000_000);
-    const { segs } = buildTimeline(segments, M);
-    expect(segs.find((s) => s.name === "단기예금")).toMatchObject({ from: 7, to: 12 });
-    expect(segs.find((s) => s.name === "만기매칭ETF")).toMatchObject({ from: 13, to: 36 });
-  });
-
-  it("세그먼트가 산정 근거(투자금·금리·잔액배정 여부)를 그대로 싣는다", () => {
-    const { segments } = allocate(products, M, 50_000_000);
-    const { segs, interest } = buildTimeline(segments, M);
-
-    // 중간 상품: 담당 개월수 × 월 생활비 = 만기 수령액
-    const etf = segs.find((s) => s.name === "만기매칭ETF");
-    expect(etf).toMatchObject({ invest: 23_076_924, rate: 0.04, last: false, months: 24 });
-    expect(etf.amount).toBeGreaterThanOrEqual(etf.months * M);
-
-    // 마지막 상품만 잔액 전액 배정
-    expect(segs.filter((s) => s.last)).toHaveLength(1);
-    expect(segs.find((s) => s.last).name).toBe("만기매칭채권");
-
-    // 이자 총액 = 만기 수령액 합 − 총 투자금
-    const atMaturity = segs.reduce((a, s) => a + s.amount, 0);
-    expect(interest).toBeCloseTo(atMaturity - 50_000_000, 0);
-  });
-
-  it("변동금리 상품은 이자 없이 원금만 쓴다", () => {
-    const floating = [{ name: "변동", maturity: 12, rate: 0.04, fixed: false, invest: 12_000_000 }];
-    const { funded } = buildTimeline(floating, M);
-    expect(funded).toBe(12);
+describe("dur (표시 서식)", () => {
+  it("개월 수를 년/개월로 읽어 준다", () => {
+    expect(dur(6)).toBe("6개월");
+    expect(dur(12)).toBe("1년");
+    expect(dur(53)).toBe("4년 5개월");
+    expect(dur(600)).toBe("50년 이상");
   });
 });
