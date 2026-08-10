@@ -83,6 +83,15 @@ async function loadProperty(homeId) {
     try {
         property.value = await fetchPropertyDetail(homeId);
     } catch (e) {
+        const status = e.response?.status
+        if (status === 400 || status === 401 || status === 403 || status >= 500) {
+            await router.push(`/error/${status >= 500 ? 500 : status}`)
+            return
+        }
+        if (!e.response) {
+            await router.push('/error/network')
+            return
+        }
         error.value = e.message;
     } finally {
         loading.value = false;

@@ -25,4 +25,6 @@ export const routes = [
   { path: PATHS.financeRecommendationFavorites, name: 'recommendation-favorites', component: () => import('@/views/RecommendationFavoritesView.vue'), meta: { requiresAuth: true, process: true } },
   { path: PATHS.financeProductDetail, name: 'product-detail', component: () => import('@/views/ProductDetailView.vue'), props: true },
   { path: PATHS.summary, name: 'summary', component: () => import('@/views/summary/SummaryView.vue'), meta: { requiresAuth: true, process: true } },
+  { path: '/error/:code(400|401|403|500|network)', name: 'service-error', component: () => import('@/views/errors/ServiceErrorView.vue') },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/errors/NotFoundView.vue') },
 ]
