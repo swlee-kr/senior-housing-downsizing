@@ -107,6 +107,10 @@ const categoryLabel = computed(() => {
               <span class="info-label">만기일</span>
               <span class="info-value">{{ formatDate(detail.maturityDate) }}</span>
             </div>
+            <div class="info-item">
+              <span class="info-label">가입자격/대상</span>
+              <span class="info-value">{{ detail.joinMember || '실명 개인' }}</span>
+            </div>
           </div>
         </section>
 

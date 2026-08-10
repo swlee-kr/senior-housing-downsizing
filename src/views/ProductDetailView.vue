@@ -104,6 +104,7 @@ function getCategoryLabel(cat) {
 }
 
 onMounted(async () => {
+  window.scrollTo(0, 0);
   enterTime = Date.now();
   try {
     // 캐시 확인
@@ -201,6 +202,10 @@ function goBack() {
               <span class="info-value" :class="`tone-${riskTone(detail.safetyLevel)}`">
                 {{ riskBadge(detail.safetyLevel) }}
               </span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">가입자격/대상</span>
+              <span class="info-value">{{ detail.joinMember || '실명 개인' }}</span>
             </div>
           </div>
         </section>
