@@ -19,11 +19,13 @@ describe('recommendation store 금액 계산', () => {
     expect(rec.remainingCash).toBe(20_000_000);
   });
 
-  it('즉시지출은 여유자금을 넘을 수 없고 투자금액은 음수가 되지 않는다', () => {
+  it('긴급지출이 여유자금을 초과해도 투자금액은 음수가 되지 않고 0으로 방어된다', () => {
+    // 3단 모델: 긴급지출 상한 캡은 두지 않는다(입력값 보존). 초과분은 investAmount 게터가 0으로 클램프하고,
+    // 화면단 validationError가 "긴급지출이 여유자금 초과" 경고를 띄운다. remainingCash=긴급지출.
     rec.setImmediateExpense(150_000_000);
-    expect(rec.immediateExpense).toBe(100_000_000);
     expect(rec.investAmount).toBe(0);
-    expect(rec.remainingCash).toBe(100_000_000);
+    expect(rec.immediateExpense).toBe(150_000_000);
+    expect(rec.remainingCash).toBe(150_000_000);
   });
 
   it('음수 입력은 0으로 방어된다', () => {
