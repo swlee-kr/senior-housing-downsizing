@@ -19,7 +19,9 @@
 
       <p v-if="loadError" class="load-error">{{ loadError }}</p>
 
-      <h3 class="card-subheading">매물 정리 결과</h3>
+      <!-- 파트 1: 부동산 -->
+      <div class="part-block">
+      <h3 class="part-heading"><span class="part-num">1</span>🏠 집 옮기기</h3>
       <div class="row-between">
         <span class="row-label">새 집</span>
         <div class="row-value-group">
@@ -63,16 +65,16 @@
           <strong v-else class="cost-zero">0원</strong>
         </div>
       </div>
-      <hr class="divider" />
-
-      <h3 class="card-subheading">자금 운용 계획</h3>
-      <div class="net-fund-box">
-        <span>투자 가능 금액</span>
-        <strong>{{ formatKRW(fp.investable) }}</strong>
       </div>
 
+      <!-- 두 파트는 순 여유자금 → 투자 가능 금액으로 이어진다 -->
+      <p class="part-link">↓ 남은 이 돈을 그대로 굴립니다</p>
+
+      <!-- 파트 2: 금융 -->
+      <div class="part-block">
+      <h3 class="part-heading"><span class="part-num">2</span>💰 남는 돈 굴리기</h3>
       <button class="detail-toggle" @click="showExpenseDetail = !showExpenseDetail">
-        {{ showExpenseDetail ? '즉시 지출 내역 접기 ▲' : '즉시 지출 내역 보기 ▼' }}
+        {{ showExpenseDetail ? '투자 가능 금액 계산 접기 ▲' : '투자 가능 금액은 어떻게 나왔나요? ▼' }}
       </button>
 
       <div v-if="showExpenseDetail" class="detail-section">
@@ -84,15 +86,17 @@
           <span class="row-label">{{ exp.label }}</span>
           <strong class="negative">-{{ formatKRW(exp.amount) }}</strong>
         </div>
+        <div class="row-between detail-total">
+          <span class="row-label">투자 가능 금액</span>
+          <strong>{{ formatKRW(fp.investable) }}</strong>
+        </div>
       </div>
 
-      <hr class="divider" />
-
-      <!-- ── 포트폴리오 + 타임라인 ── -->
+      <!-- 포트폴리오는 금융 파트의 하위 항목이라 구분선 없이 이어 붙인다 -->
       <div class="pf-section">
         <!-- 헤더: 매달 인출 기준 -->
         <div class="pf-meta-row">
-          <span class="pf-meta-label">포트폴리오 배분</span>
+          <span class="pf-meta-label">포트폴리오 배분 — 총 <b>{{ formatKRW(fp.investable) }}</b></span>
           <span class="pf-meta-monthly">매달 <b>{{ formatKRW(portfolioMonthlyNeed) }}</b> 인출 기준</span>
         </div>
 
@@ -113,22 +117,22 @@
           <div v-for="(item, i) in portfolioItems" :key="i" class="pf-item">
             <div class="pf-item-left">
               <span class="pf-color-dot" :class="'dot-' + dotColor(item)"></span>
-              <div class="pf-item-info">
-                <div class="pf-item-name">{{ item.name }}</div>
-                <span class="pf-item-tag">{{ item.tag }}</span>
-              </div>
+              <span class="pf-item-name">{{ item.name }}</span>
+              <span class="pf-item-tag">{{ item.tag }}</span>
             </div>
-            <div class="pf-item-right">
-              <div class="pf-item-bar-wrap">
-                <div class="pf-item-bar" :class="'seg-' + dotColor(item)" :style="{ width: item.percent + '%' }"></div>
-              </div>
-              <div class="pf-item-nums">
-                <span class="pf-item-amount">{{ formatKRW(item.invest) }}</span>
-                <span class="pf-item-pct">{{ item.percent }}%</span>
-              </div>
+            <div class="pf-item-nums">
+              <span class="pf-item-amount">{{ formatKRW(item.invest) }}</span>
+              <span class="pf-item-pct">{{ item.percent }}%</span>
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 파트의 결과. 파트1의 순 여유자금 박스와 같은 자리 -->
+      <p v-if="fundedMonths" class="result-line">
+        이 배분이면 매달 <b>{{ formatKRW(portfolioMonthlyNeed) }}</b>씩
+        <b>{{ fundedMonths }}</b> 동안 쓸 수 있어요
+      </p>
       </div>
     </section>
 
@@ -144,11 +148,16 @@
       <h2 class="steps-heading">완료한 단계</h2>
       <p class="steps-sub">항목을 눌러서 그 단계로 돌아가 수정할 수 있어요</p>
       <div class="steps-grid">
-        <button v-for="step in data.completedSteps" :key="step.key" class="step-chip">
+        <RouterLink
+          v-for="step in data.completedSteps"
+          :key="step.key"
+          class="step-chip"
+          :to="step.to"
+        >
           <span class="step-check">✓</span>
           {{ step.label }}
           <span class="step-arrow">›</span>
-        </button>
+        </RouterLink>
       </div>
 
       <hr class="divider" />
@@ -188,6 +197,7 @@ import { fitCanvasToA4 } from '@/utils/pdfLayout'
 import { generateActionPlan } from '@/utils/openaiSummary'
 import { fetchFavoriteProducts } from '@/api/financeApi'
 import { getFavoriteProperties } from '@/api/favoriteApi'
+import { PATHS } from '@/router/paths'
 import { useRecommendationStore } from '@/stores/recommendation'
 import { useSurveyStore } from '@/stores/survey'
 import { authStore } from '@/stores/authStore'
@@ -267,13 +277,13 @@ const data = computed(() => ({
 const pr = propertyResult
 const fp = financePlan
 
+// 이동 경로는 상단 StepIndicator와 같은 화면을 가리킨다.
 const COMPLETED_STEPS = [
-  { key: 'survey', label: '설문 조사' },
-  { key: 'recommend-property', label: '추천 매물 확인' },
-  { key: 'favorite', label: '관심 매물 비교' },
-  { key: 'recommend', label: '금융상품 추천' },
-  { key: 'finance-manage', label: '금융상품 관리' },
-  { key: 'result', label: '최종 선택' },
+  { key: 'survey', label: '설문 조사', to: `${PATHS.survey}?mode=resume` },
+  { key: 'recommend-property', label: '추천 매물 확인', to: PATHS.recommendedProperty },
+  { key: 'favorite', label: '관심 매물 비교', to: PATHS.favoriteHome },
+  { key: 'recommend', label: '금융상품 추천', to: PATHS.financeRecommendation },
+  { key: 'finance-manage', label: '금융상품 관리', to: PATHS.financeHorizon },
 ]
 
 const showPropertyDetail = ref(false)
@@ -585,11 +595,46 @@ async function downloadPdf() {
   margin: 0 0 28px;
 }
 
-.card-subheading {
-  font-size: 20px;
+/* 파트 덩어리. 스크롤해도 어디서 시작하고 끝나는지 보이게 감싼다 */
+.part-block {
+  background: #faf9f7;
+  border: 1px solid #eae7e0;
+  border-radius: 16px;
+  padding: 24px 26px 26px;
+}
+
+/* 부동산 / 금융 두 파트의 제목. 같은 위계로 세운다 */
+.part-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 24px;
   font-weight: 800;
+  color: var(--text-dark);
+  margin: 0 0 18px;
+}
+
+/* 파트가 둘뿐이라는 걸 숫자로 못 박는다 */
+.part-num {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--kb-yellow);
+  color: #3a3326;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* 파트 1의 순 여유자금이 파트 2의 투자 가능 금액으로 넘어간다 */
+.part-link {
+  margin: 0;
+  padding: 14px 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--kb-yellow-deep);
-  margin: 0 0 14px;
 }
 
 .row-between {
@@ -693,25 +738,24 @@ async function downloadPdf() {
   font-size: 28px;
 }
 
-/* ── 상세 토글: 링크가 아니라 누를 수 있는 버튼으로 보이게 ── */
+/* ── 상세 토글: 근거 링크라 결과 박스보다 가볍게. 클릭 영역은 padding으로 확보 ── */
 .detail-toggle {
   display: block;
-  width: 100%;
-  margin-top: 14px;
-  padding: 16px;
-  background: #fff;
-  border: 2px solid var(--card-border);
-  border-radius: 12px;
-  color: var(--text-dark);
-  font-size: 18px;
+  margin-top: 6px;
+  padding: 12px 4px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 17px;
   font-weight: 700;
   cursor: pointer;
-  text-align: center;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .detail-toggle:hover {
-  background: var(--kb-yellow-soft);
-  border-color: var(--card-selected-border);
+  color: var(--text-dark);
 }
 
 .detail-section {
@@ -725,7 +769,24 @@ async function downloadPdf() {
   padding: 8px 0;
 }
 
+/* 계산의 결론 줄 — 위 항목들의 합계 */
+.detail-total {
+  margin-top: 6px;
+  padding-top: 14px !important;
+  border-top: 2px solid #e0ddd6;
+  font-weight: 800;
+}
+
+.detail-total .row-label {
+  color: var(--text-dark);
+  font-weight: 800;
+}
+
 /* ── 포트폴리오 섹션 ── */
+.pf-section {
+  margin-top: 24px;
+}
+
 .pf-meta-row {
   display: flex;
   justify-content: space-between;
@@ -733,7 +794,8 @@ async function downloadPdf() {
   gap: 16px;
   margin-bottom: 14px;
 }
-.pf-meta-label { font-size: 20px; font-weight: 800; color: var(--kb-yellow-deep); }
+/* 금융 파트의 하위 항목이라 파트 제목보다 한 단계 낮춘다 */
+.pf-meta-label { font-size: 19px; font-weight: 800; color: var(--text-muted); }
 .pf-meta-monthly { font-size: 17px; color: var(--text-muted); }
 .pf-meta-monthly b { color: var(--text-dark); font-weight: 800; }
 
@@ -748,35 +810,49 @@ async function downloadPdf() {
 }
 .pf-alloc-seg { border-radius: 3px; min-width: 3px; }
 
-/* 상품 목록 */
-.pf-items { display: flex; flex-direction: column; gap: 12px; }
+/* 상품 목록. 비율은 위 배분 바가 이미 그리므로 항목별 막대는 두지 않고 한 줄로 만든다 */
+.pf-items { display: flex; flex-direction: column; gap: 8px; }
 .pf-item {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
   gap: 20px;
-  padding: 18px 20px;
-  background: #fafaf8;
-  border-radius: 12px;
+  padding: 12px 18px;
+  background: #fff;
+  border-radius: 10px;
   border: 1px solid #e7e4dd;
 }
-.pf-item-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.pf-item-left { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .pf-color-dot {
   width: 14px;
   height: 14px;
   border-radius: 50%;
   flex-shrink: 0;
+  align-self: center;
 }
-.pf-item-info { min-width: 0; }
 .pf-item-name { font-size: 19px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pf-item-tag { font-size: 16px; color: var(--text-muted); }
+.pf-item-tag { font-size: 16px; color: var(--text-muted); white-space: nowrap; }
 
-.pf-item-right { flex-shrink: 0; text-align: right; min-width: 200px; }
-.pf-item-bar-wrap { background: var(--card-border); border-radius: 5px; height: 8px; margin-bottom: 8px; overflow: hidden; }
-.pf-item-bar { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
-.pf-item-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; }
+.pf-item-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; flex-shrink: 0; }
 .pf-item-amount { font-size: 20px; font-weight: 800; color: var(--text-dark); }
 .pf-item-pct { font-size: 17px; font-weight: 800; color: var(--kb-yellow-deep); }
+
+/* 파트 2의 결과 박스. 파트 1의 net-fund-box 자리와 같은 위치·무게 */
+.result-line {
+  margin: 16px 0 0;
+  padding: 20px 24px;
+  background: var(--kb-yellow-soft);
+  border: 2px solid var(--card-selected-border);
+  border-radius: 14px;
+  text-align: center;
+  font-size: 21px;
+  color: var(--text-dark);
+}
+
+.result-line b {
+  font-weight: 800;
+  color: var(--kb-yellow-deep);
+}
 
 /* 색상 토큰 */
 .seg-park, .dot-park { background: var(--period-park); }
@@ -835,6 +911,12 @@ async function downloadPdf() {
   background: var(--kb-yellow-soft);
   border-color: var(--card-selected-border);
 }
+
+/* 링크가 되면 <a>라서 밑줄이 생긴다 */
+a.step-chip {
+  text-decoration: none;
+}
+
 
 .step-check {
   color: var(--kb-yellow-deep);
