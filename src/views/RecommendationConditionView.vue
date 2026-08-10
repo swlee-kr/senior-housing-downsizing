@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   useRecommendationStore,
@@ -14,34 +14,99 @@ const welcomeHeroRef = ref(null)
 const isDockedHeaderVisible = ref(false)
 const didUserTouchStep2 = ref(false)
 
-// 입력은 만원 단위, 저장은 원 단위(×10000)
-const monthlyManwon = computed({
-  get: () => Math.round((rec.monthlyNeed || 0) / 10000),
-  set: (v) => rec.setMonthlyNeed((Number(v) || 0) * 10000),
-})
+const monthlyInputRef = ref(null)
+const additionalInputRef = ref(null)
+const immediateInputRef = ref(null)
 
-const additionalManwon = computed({
-  get: () => Math.round((rec.additionalDeposit || 0) / 10000),
-  set: (v) => rec.setAdditionalDeposit((Number(v) || 0) * 10000),
-})
+const MAX_MANWON = 1000000 // 100억 = 1,000,000만원
+const clampNotice = ref('')
+let clampTimer = null
 
-const immediateManwon = computed({
-  get: () => Math.round((rec.immediateExpense || 0) / 10000),
-  set: (v) => rec.setImmediateExpense((Number(v) || 0) * 10000),
-})
+function showClamp(msg) {
+  clampNotice.value = msg
+  clearTimeout(clampTimer)
+  clampTimer = setTimeout(() => { clampNotice.value = '' }, 3000)
+}
 
-// 웰컴 히어로 지표. 관심매물을 거치지 않고 직접 들어오면 여유자금이 0이라
-// 계산할 게 없다. 그때만 ?로 두고, 값이 있으면 스티키 헤더와 같은 숫자를 보여준다.
-const heroRunway = computed(() => {
-  const r = rec.runwayAnalysis
-  if (rec.investAmount <= 0 || rec.monthlyNeed <= 0) {
-    return { app: '? 개월', appYears: '(?년 ?개월)', cash: '? 개월', cashYears: '(?년 ?개월)' }
+// 표시용 getter (만원 단위)
+const monthlyManwon = computed(() => Math.round((rec.monthlyNeed || 0) / 10000))
+const additionalManwon = computed(() => Math.round((rec.additionalDeposit || 0) / 10000))
+const immediateManwon = computed(() => Math.round((rec.immediateExpense || 0) / 10000))
+
+// investAmount가 줄어들면 monthlyNeed를 자동 보정
+watch(() => rec.investAmount, async (newInvest) => {
+  if (newInvest >= 0 && rec.monthlyNeed > newInvest) {
+    rec.setMonthlyNeed(newInvest)
+    showClamp(`투자금 변경으로 생활비가 ${Math.round(newInvest / 10000).toLocaleString()}만원으로 조정되었습니다.`)
+    await nextTick()
+    if (monthlyInputRef.value) {
+      monthlyInputRef.value.value = Math.round(newInvest / 10000)
+    }
   }
+})
+
+// @input 핸들러: 클램핑 후 e.target.value 및 DOM ref를 직접 덮어씌워 DOM에 즉시 반영
+async function onMonthlyInput(e) {
+  let val = Number(e.target.value) || 0
+  if (val > MAX_MANWON) { val = MAX_MANWON; showClamp('생활비는 최대 100억원까지 입력 가능합니다.') }
+  const maxByInvest = Math.max(0, Math.round(rec.investAmount / 10000))
+  if (val > maxByInvest) {
+    val = maxByInvest
+    if (maxByInvest > 0) {
+      showClamp(`생활비는 투자금(${maxByInvest.toLocaleString()}만원) 이하로 설정됩니다.`)
+    } else {
+      showClamp('투자금이 0원이므로 생활비를 설정할 수 없습니다.')
+    }
+  }
+  rec.setMonthlyNeed(val * 10000)
+  e.target.value = val
+  await nextTick()
+  if (monthlyInputRef.value) {
+    monthlyInputRef.value.value = val
+  }
+}
+async function onAdditionalInput(e) {
+  let val = Number(e.target.value) || 0
+  if (val > MAX_MANWON) { val = MAX_MANWON; showClamp('추가 합칠 돈은 최대 100억원까지 입력 가능합니다.') }
+  rec.setAdditionalDeposit(val * 10000)
+  e.target.value = val
+  await nextTick()
+  if (additionalInputRef.value) {
+    additionalInputRef.value.value = val
+  }
+}
+async function onImmediateInput(e) {
+  let val = Number(e.target.value) || 0
+  if (val > MAX_MANWON) { val = MAX_MANWON; showClamp('긴급 지출은 최대 100억원까지 입력 가능합니다.') }
+  const maxByFund = Math.max(0, Math.round((rec.fundingAmount + (rec.additionalDeposit || 0)) / 10000))
+  if (val > maxByFund) {
+    val = maxByFund
+    showClamp(`긴급 지출은 여유자금(${maxByFund.toLocaleString()}만원) 이하로 설정됩니다.`)
+  }
+  rec.setImmediateExpense(val * 10000)
+  e.target.value = val
+  await nextTick()
+  if (immediateInputRef.value) {
+    immediateInputRef.value.value = val
+  }
+}
+
+// 웰컴 히어로 지표. 여유자금이 선택되지 않았으면 ?로 표시, 정보가 들어와 있으면 계산된 충당 기간 표시.
+const heroRunway = computed(() => {
+  if (rec.fundingAmount <= 0) {
+    return {
+      app: '? 개월',
+      appYears: '(?년 ?개월)',
+      cash: '? 개월',
+      cashYears: '(?년 ?개월)',
+    }
+  }
+  const a = rec.runwayAnalysis
   return {
-    app: `${r.appMonths} 개월`,
-    appYears: `(${r.appYearsText})`,
-    cash: `${r.cashMonths} 개월`,
-    cashYears: `(${r.cashYearsText})`,
+    app: `${a.appMonths}개월`,
+    appYears: `(${a.appYearsText})`,
+    cash: `${a.cashMonths}개월`,
+    cashYears: `(${a.cashYearsText})`,
   }
 })
 
@@ -56,29 +121,30 @@ const validationError = computed(() => {
   if (monthly <= 0) {
     return '매달 꺼내 쓸 생활비를 최소 1만원 이상 입력해 주세요.'
   }
-  if (monthly > invest) {
-    return '매달 꺼내 쓸 생활비가 총 투자금보다 큽니다. 실제 굴릴 총 투자금 이내로 생활비를 설정해 주세요.'
-  }
   return null
 })
 
 function addMonthly(manwon) {
-  rec.setMonthlyNeed((rec.monthlyNeed || 0) + manwon * 10000)
+  const cur = monthlyManwon.value
+  onMonthlyInput({ target: { value: cur + manwon } })
 }
 function resetMonthly() {
   rec.setMonthlyNeed(0)
 }
 
 function addAdditional(manwon) {
-  rec.setAdditionalDeposit((rec.additionalDeposit || 0) + manwon * 10000)
+  const cur = additionalManwon.value
+  onAdditionalInput({ target: { value: cur + manwon } })
 }
 function resetAdditional() {
   rec.setAdditionalDeposit(0)
 }
 
 function addImmediate(manwon) {
-  rec.setImmediateExpense((rec.immediateExpense || 0) + manwon * 10000)
+  const cur = immediateManwon.value
+  onImmediateInput({ target: { value: cur + manwon } })
 }
+
 function resetImmediate() {
   rec.setImmediateExpense(0)
 }
@@ -113,12 +179,17 @@ function submit() {
     alert(validationError.value)
     return
   }
+  if (!rec.riskLevel) {
+    alert('위험도를 먼저 선택해 주세요.')
+    return
+  }
   router.push('/recommendation/result')
 }
 
 let observer = null
 
 onMounted(async () => {
+  rec.clampMonthlyNeed()
   if (welcomeHeroRef.value) {
     observer = new IntersectionObserver(
       (entries) => {
@@ -150,6 +221,10 @@ onUnmounted(() => {
 
 <template>
   <div class="rec-page">
+    <!-- 클램프 안내 토스트 -->
+    <transition name="clamp-fade">
+      <div v-if="clampNotice" class="clamp-toast">{{ clampNotice }}</div>
+    </transition>
     <!-- 1. 첫 진입 전면 웰컴 히어로 캔버스 (지표는 항상 ? 개월 고정) -->
     <div ref="welcomeHeroRef" class="hero-welcome-canvas">
       <div class="welcome-container">
@@ -166,7 +241,10 @@ onUnmounted(() => {
         <div class="welcome-stats-bar">
           <div class="w-stat">
             <span class="w-stat-label">4단계 예치 시 생활비 충당 기간</span>
-            <strong class="w-stat-val question">{{ heroRunway.app }}</strong>
+            <strong class="w-stat-val question">
+              {{ heroRunway.app }}
+              <span v-if="rec.fundingAmount > 0" class="stat-value-sub hero-diff-badge">+최소 {{ rec.runwayAnalysis.diffMonths }}개월</span>
+            </strong>
             <span class="w-stat-subtext">{{ heroRunway.appYears }}</span>
           </div>
           <div class="w-divider"></div>
@@ -234,8 +312,8 @@ onUnmounted(() => {
             <span class="stat-label">4단계 예치 시 충당 기간</span>
             <strong class="stat-value invest">
               {{ rec.runwayAnalysis.appMonths }}개월
+              <span class="stat-value-sub">+최소 {{ rec.runwayAnalysis.diffMonths }}개월</span>
               <span class="stat-years-tag">({{ rec.runwayAnalysis.appYearsText }})</span>
-              <span class="stat-value-sub">+{{ rec.runwayAnalysis.diffMonths }}개월 연장</span>
             </strong>
           </div>
           <div class="stat">
@@ -275,9 +353,11 @@ onUnmounted(() => {
         <div class="toss-input-wrap" :class="{ 'input-error': validationError && monthlyManwon <= 0 }">
           <span class="toss-prefix">매달</span>
           <input
+            ref="monthlyInputRef"
             type="number"
             class="toss-amount-input"
-            v-model.number="monthlyManwon"
+            :value="monthlyManwon"
+            @input="onMonthlyInput"
             min="0"
             step="10"
             placeholder="0"
@@ -316,10 +396,13 @@ onUnmounted(() => {
         <div class="adjust-field-group">
           <label class="adjust-field-label plus-label">+ 추가로 합칠 돈 (퇴직금·만기 예금 등)</label>
           <div class="toss-input-wrap">
+            <span class="toss-prefix">+</span>
             <input
+              ref="additionalInputRef"
               type="number"
               class="toss-amount-input"
-              v-model.number="additionalManwon"
+              :value="additionalManwon"
+              @input="onAdditionalInput"
               min="0"
               step="100"
               placeholder="0"
@@ -337,10 +420,13 @@ onUnmounted(() => {
         <div class="adjust-field-group">
           <label class="adjust-field-label minus-label">− 당장 쓸 긴급 돈 (병원비·이사비 등)</label>
           <div class="toss-input-wrap" :class="{ 'input-error': validationError && rec.investAmount <= 0 }">
+            <span class="toss-prefix">−</span>
             <input
+              ref="immediateInputRef"
               type="number"
               class="toss-amount-input"
-              v-model.number="immediateManwon"
+              :value="immediateManwon"
+              @input="onImmediateInput"
               min="0"
               step="100"
               placeholder="0"
@@ -348,9 +434,9 @@ onUnmounted(() => {
             <span class="toss-amount-unit">만원</span>
           </div>
           <div class="quick-chips">
-            <button type="button" class="chip" @click="addImmediate(100)">+100만원</button>
-            <button type="button" class="chip" @click="addImmediate(500)">+500만원</button>
-            <button type="button" class="chip" @click="addImmediate(1000)">+1000만원</button>
+            <button type="button" class="chip" @click="addImmediate(100)">-100만원</button>
+            <button type="button" class="chip" @click="addImmediate(500)">-500만원</button>
+            <button type="button" class="chip" @click="addImmediate(1000)">-1000만원</button>
             <button type="button" class="chip chip-reset" @click="resetImmediate">재설정</button>
           </div>
         </div>
@@ -400,7 +486,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="primary-btn submit-btn"
-            :class="{ disabled: validationError }"
+            :class="{ disabled: validationError || !rec.riskLevel }"
             @click="submit"
           >
             4단계 만기 추천 상품 보기 →
@@ -522,6 +608,18 @@ onUnmounted(() => {
 .w-stat-label { font-size: 12px; color: var(--text-muted, #777267); font-weight: 700; display: block; margin-bottom: 3px; }
 .w-stat-val { font-size: 22px; font-weight: 900; color: #2f2d29; }
 .w-stat-val.question { color: var(--kb-yellow-deep, #d4a000); }
+.hero-diff-badge {
+  font-size: 12px;
+  font-weight: 900;
+  color: #137333;
+  background: #e6f4ea;
+  border: 1px solid #ceead6;
+  padding: 3px 8px;
+  border-radius: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+  display: inline-block;
+}
 .w-stat-subtext { font-size: 11.5px; color: #777; font-weight: 700; display: block; margin-top: 2px; }
 .w-divider { width: 1px; height: 32px; background: #e0dad0; }
 
@@ -619,7 +717,18 @@ onUnmounted(() => {
 .stat-label { display: block; font-size: 11.5px; color: var(--text-muted, #777267); margin-bottom: 2px; font-weight: 600; }
 .stat-value { font-size: 19px; font-weight: 900; color: #2f2d29; }
 .stat-value.invest { color: var(--kb-yellow-deep, #d4a000); }
-.stat-value-sub { font-size: 11.5px; font-weight: 800; color: #1e6434; background: #eef8f1; padding: 2px 6px; border-radius: 4px; margin-left: 4px; vertical-align: middle; }
+.stat-value-sub {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #137333;
+  background: #e6f4ea;
+  border: 1px solid #ceead6;
+  padding: 2.5px 7px;
+  border-radius: 5px;
+  margin-left: 5px;
+  vertical-align: middle;
+  display: inline-block;
+}
 .stat-years-tag { font-size: 12px; font-weight: 700; color: #555; margin-left: 3px; }
 
 /* 3. 메인 1자 수직 쉘 */
@@ -801,6 +910,9 @@ onUnmounted(() => {
 .risk-card.on.tone-warn { border-color: #c0442e; background: #fdeeeb; }
 
 .risk-info-board { margin-top: 16px; border-radius: 14px; padding: 16px 18px; border-left: 5px solid #2d7a44; background: #eef8f1; color: #1e4d2b; }
+.risk-info-board.tone-safe { border-left-color: #2d7a44; background: #eef8f1; color: #1e4d2b; }
+.risk-info-board.tone-caution { border-left-color: #b5760a; background: #fff6e6; color: #6f480a; }
+.risk-info-board.tone-warn { border-left-color: #c0442e; background: #fdeeeb; color: #722718; }
 .board-header { font-size: 14.5px; font-weight: 800; margin-bottom: 4px; }
 .board-desc { font-size: 13px; margin: 0; line-height: 1.5; }
 
@@ -821,4 +933,23 @@ onUnmounted(() => {
   .btn-row-step1 { flex-direction: column; width: 100%; }
   .step1-option-btn { width: 100%; }
 }
+
+/* 클램프 안내 토스트 */
+.clamp-toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(47, 45, 41, 0.92);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 24px;
+  border-radius: 12px;
+  z-index: 999;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  white-space: nowrap;
+}
+.clamp-fade-enter-active, .clamp-fade-leave-active { transition: opacity 0.3s; }
+.clamp-fade-enter-from, .clamp-fade-leave-to { opacity: 0; }
 </style>

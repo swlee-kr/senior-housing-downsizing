@@ -55,8 +55,8 @@ export const useRecommendationStore = defineStore('recommendation', {
     // 이사후 남은 돈 + 추가 합칠 돈 − 즉시지출 = 실제 굴릴 투자금액.
     additionalDeposit: 0, // 원. 추가로 굴릴 돈(+)
     immediateExpense: 0, // 원. 당장 쓸 긴급 돈(-)
-    monthlyNeed: 1_000_000, // 원. 기본 100만원 (매달 꺼내 쓸 생활비). ConditionView에서 조정한다.
-    riskLevel: 'VERY_LOW',
+    monthlyNeed: 2_000_000, // 원. 기본 200만원 (매달 꺼내 쓸 생활비). ConditionView에서 조정한다.
+    riskLevel: null, // 반드시 사용자가 골라야 한다. null이면 다음으로 못 넘어간다(위험도 미선택 = 고위험 포함 조회 방지).
     periodCode: PERIOD_OPTIONS[0].code,
     // 찜: PERIOD_OPTIONS의 기간 구간당 상품 1개 슬롯. 구간 정의는 portfolioAllocation.js가 단일 소스다.
     favorites: Object.fromEntries(PERIOD_OPTIONS.map((o) => [o.code, null])),
@@ -84,9 +84,9 @@ export const useRecommendationStore = defineStore('recommendation', {
       // ponytail: 금리는 매우 낮은 위험 구간 최저 예금 기준으로 박아둔 값. 실측이 필요하면 추천 API에서 받아와라.
       const weightedRate =
         0.25 * 0.020 * 0.5 + 0.25 * 0.025 * 1.5 + 0.25 * 0.028 * 2.5 + 0.25 * 0.030 * 3.5;
-      const totalGrowth = inv * (1 + weightedRate);
-      const appMonths = Math.floor(totalGrowth / monthly);
-      const diffMonths = Math.max(0, appMonths - cashMonths);
+      const extraGrowth = inv * weightedRate; // 이자로 늘어나는 순수 금액
+      const diffMonths = Math.max(0, Math.floor(extraGrowth / monthly)); // 이자만으로 더 버티는 순수 개월수 (이중 내림 오차 방지)
+      const appMonths = cashMonths + diffMonths;
 
       const formatYm = (m) => {
         const y = Math.floor(m / 12);
@@ -152,11 +152,19 @@ export const useRecommendationStore = defineStore('recommendation', {
       if (pref.safetyLevel) this.setRisk(pref.safetyLevel);
       return true;
     },
+    clampMonthlyNeed() {
+      const inv = this.investAmount;
+      if (inv > 0 && this.monthlyNeed > inv) {
+        this.monthlyNeed = inv;
+      }
+    },
     setAdditionalDeposit(amount) {
       this.additionalDeposit = Math.max(0, Number(amount) || 0);
+      this.clampMonthlyNeed();
     },
     setImmediateExpense(amount) {
       this.immediateExpense = Math.max(0, Number(amount) || 0);
+      this.clampMonthlyNeed();
     },
     setMonthlyNeed(amount) {
       this.monthlyNeed = Math.max(0, Number(amount) || 0);
