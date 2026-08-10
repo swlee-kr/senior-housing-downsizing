@@ -28,7 +28,7 @@ function submit() {
 
 <template>
   <div>
-    <h2 class="step-title">어느 정도 넓이의<br />집을 찾고 계신가요?</h2>
+    <h2 class="step-title">어느 정도 넓이의 집을 찾고 계신가요?</h2>
     <p class="step-desc">고르신 평수 안에서만 매물을 찾아드려요</p>
 
     <div class="area-list">

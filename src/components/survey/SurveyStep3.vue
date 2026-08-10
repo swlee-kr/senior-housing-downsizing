@@ -24,8 +24,7 @@ function submit() {
 <template>
   <div>
     <h2 class="step-title">
-      지금 집을 팔면 {{ formatKRW(survey.netProceeds) }} 정도<br />수령할
-      것으로 예상되요
+      지금 집을 팔면 {{ formatKRW(survey.netProceeds) }} 정도 받으실 것으로 보여요
     </h2>
 
     <section class="result-card">
@@ -40,7 +39,7 @@ function submit() {
         <span class="result-label">양도세</span>
         <span class="result-value">{{ won(tax.amount) }}</span>
       </div>
-      <p class="result-note">26년 5월 9일 변경된 세법이 적용되었습니다</p>
+      <p class="result-note">26년 5월 9일 바뀐 세법을 적용했어요</p>
       <button
         v-if="tax.steps.length"
         type="button"

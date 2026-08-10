@@ -46,8 +46,8 @@ function submit() {
 
 <template>
   <div>
-    <h2 class="step-title">지금 살고 계신 집에<br />남은 대출이 있으신가요?</h2>
-    <p class="step-desc">집을 팔 때 갚아야 할 금액이라 계산에 꼭 필요합니다</p>
+    <h2 class="step-title">지금 살고 계신 집에 남은 대출이 있으신가요?</h2>
+    <p class="step-desc">집을 팔 때 갚아야 할 금액이라 계산에 꼭 필요해요</p>
 
     <div class="toggle-pair">
       <button
@@ -83,11 +83,10 @@ function submit() {
       </div>
 
       <div v-if="mortgageBalance" class="payoff-box">
-        <div>
-          이 대출을 갚고 나면<br />
-          <b>{{ formatKRW(remaining) }}</b>
-        </div>
-        <div>이 남습니다</div>
+        <span class="payoff-label">이 대출을 갚고 나면</span>
+        <span class="payoff-amount">
+          <b>{{ formatKRW(remaining) }}</b>이 남아요
+        </span>
       </div>
     </template>
 
