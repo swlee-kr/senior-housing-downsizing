@@ -6,7 +6,7 @@
     </div>
 
     <div class="right-area">
-      <button class="mypage-btn">마이페이지</button>
+      <button class="mypage-btn" @click="router.push('/me')">마이페이지</button>
       <span class="user-name">{{ userName }}님 환영합니다.</span>
       <button class="logout-btn" @click="handleLogout">로그아웃</button>
     </div>

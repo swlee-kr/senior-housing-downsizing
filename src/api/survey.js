@@ -14,6 +14,11 @@ export default {
     return http.post("/api/survey/submit", payload).then((res) => res.data);
   },
 
+  /** 지금까지 낸 설문 이력. 최신순. 마이페이지에서 쓴다. */
+  histories() {
+    return http.get("/api/survey/histories").then((res) => res.data);
+  },
+
   /** 가장 최근 완료 설문. 완료한 설문이 없으면 404. */
   findLatest(userId) {
     return http.get(`/api/survey/${userId}`).then((res) => res.data);
