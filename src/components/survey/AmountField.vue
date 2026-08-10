@@ -43,7 +43,8 @@ const CHIPS = [
 ];
 
 function addAmount(amount) {
-  emit("update:modelValue", (props.modelValue || 0) + amount);
+  // 칩을 연타해도 입력창 상한(100억)을 넘지 않게 자른다. 직접 입력은 onInput이 막는다.
+  emit("update:modelValue", Math.min((props.modelValue || 0) + amount, MAX_AMOUNT));
 }
 </script>
 
