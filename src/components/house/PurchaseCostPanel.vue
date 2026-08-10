@@ -75,12 +75,12 @@ const afterMortgageManwon = computed(() => Math.round(afterMortgageAmount.value 
 const reserveManwon = computed(() => Math.round(((survey.latestCompletedReserveAmount ?? survey.reserveAmount) || 0) / 10000));
 
 // 1. 매수 비용 — 취득세·중개보수는 서버(house/cost)가 계산한다.
-// 추천 목록은 priceNum(만원)만 주고 전용면적은 주지 않아서 면적은 비워 보낸다.
-// 서버는 면적을 모르면 국민주택으로 보고 농어촌특별세를 매기지 않는다.
+// 전용면적(size, ㎡)을 꼭 같이 보내야 한다. 85㎡를 넘으면 농어촌특별세 0.2%가 붙는데,
+// 면적을 안 보내면 서버가 국민주택으로 보고 농특세를 0으로 매긴다.
 const buyPrice = computed(() => props.selectedHome.priceNum * 10000);
 const costTarget = computed(() => ({
   housePrice: buyPrice.value,
-  houseSize: null,
+  houseSize: props.selectedHome.size == null ? null : Number(props.selectedHome.size),
   netProceedsAmount: afterMortgageAmount.value,
 }));
 
@@ -106,9 +106,12 @@ const remainingManwon = computed(() => afterMortgageManwon.value - totalCost.val
 // 남는 돈이 설문에서 정한 유보금(목표) 대비 얼마나 여유/부족한지.
 const diffManwon = computed(() => remainingManwon.value - reserveManwon.value);
 
+// 화면에 뜨는 "취득세(N%)"는 취득 관련 세금 3종을 합친 실효세율이다.
+// 85㎡ 이하면 취득세 1% + 지방교육세 0.1% = 1.10%,
+// 85㎡를 넘으면 농어촌특별세 0.2%가 더해져 1.30%가 된다.
 const acquisitionRatePercent = computed(() => {
-    const totalRate = (purchaseCost.value.acquisitionTax + purchaseCost.value.educationTax) / buyPrice.value;
-    return (totalRate * 100).toFixed(2);
+    if (!buyPrice.value) return '0.00';
+    return ((purchaseCost.value.totalTax / buyPrice.value) * 100).toFixed(2);
 });
 
 const brokerageRatePercent = computed(() => (brokerage.value.rate * 100).toFixed(1));
