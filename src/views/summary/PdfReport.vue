@@ -154,8 +154,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { periodOf } from '@/utils/finance/portfolioAllocation'
-import { buildTimeline } from '@/utils/finance/horizonTimeline'
+import { periodByCode } from '@/utils/finance/portfolioAllocation'
 
 const props = defineProps({
   report: {
@@ -209,25 +208,24 @@ function gradeClass(score) {
 }
 
 function dotColor(item) {
-  if (!item || item.maturityMonths === 0) return 'park'
-  return periodOf(item.maturityMonths).css
+  return periodByCode(item?.periodCode).css
 }
 
-// 간트 데이터. horizon 화면과 같은 buildTimeline을 써서 두 화면의 구간이 어긋나지 않게 한다.
-const timeline = computed(() =>
-  buildTimeline(
-    (fp.value.items || []).map((it) => ({
-      name: it.name,
-      maturity: it.maturityMonths,
-      rate: it.rate,
-      afterTaxRate: it.afterTaxRate,
-      fixed: it.fixed,
-      invest: it.invest,
-      cssType: dotColor(it),
+// 간트 데이터. horizon 화면·요약 화면과 같은 서버 응답을 그대로 그린다.
+// 여기서 다시 계산하지 않는다 — 필드 이름만 템플릿이 쓰던 대로 맞춰 준다.
+const timeline = computed(() => {
+  const plan = fp.value.timeline
+  if (!plan) return { span: 0, segs: [] }
+  return {
+    span: plan.spanMonths,
+    segs: plan.segs.map((seg) => ({
+      ...seg,
+      from: seg.fromMonth,
+      to: seg.toMonth,
+      type: periodByCode(seg.periodCode).css,
     })),
-    fp.value.monthlyNeed,
-  ),
-)
+  }
+})
 
 // 개월 수 → 전체 기간 대비 가로 비율(%)
 function pctOf(months) {

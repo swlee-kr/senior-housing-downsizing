@@ -42,6 +42,9 @@ describe('PdfReport', () => {
 })
 
 // 월 100만원 필요. 파킹이 1~6개월차, 그 뒤를 6개월 만기 예금이 잇는다.
+//
+// 간트 구간은 서버(finance/horizon)가 계산해서 내려준다. PdfReport는 그리기만 하므로
+// 여기서도 서버 응답 모양 그대로 넣는다. 예전에는 이 컴포넌트가 items로 직접 계산했다.
 const ganttReport = {
   propertyResult: {
     currentHome: { name: '', pyeong: null, estimatedSalePrice: 700_000_000 },
@@ -66,9 +69,26 @@ const ganttReport = {
     investable: 18_000_000,
     monthlyNeed: 1_000_000,
     items: [
-      { name: '파킹통장·CMA', maturityMonths: 0, rate: 0, fixed: false, invest: 6_000_000, percent: 33, tag: '즉시 인출' },
-      { name: '＊＊은행 정기예금', maturityMonths: 6, rate: 0.03, fixed: true, invest: 12_000_000, percent: 67, tag: '단기 · 매우 낮은 위험' },
+      { name: '파킹통장·CMA', periodCode: 'PARK', maturityMonths: 0, invest: 6_000_000, percent: 33, tag: '즉시 인출' },
+      { name: '＊＊은행 정기예금', periodCode: 'UNDER_12M', maturityMonths: 6, invest: 12_000_000, percent: 67, tag: '단기 · 매우 낮은 위험' },
     ],
+    timeline: {
+      fundedMonths: 18,
+      spanMonths: 18,
+      totalInterest: 180_000,
+      segs: [
+        {
+          favoriteId: null, name: '파킹통장·CMA', kind: 'park', periodCode: 'PARK',
+          maturityMonths: 0, fromMonth: 1, toMonth: 6, months: 6,
+          invest: 6_000_000, amount: 6_000_000, afterTaxRate: 0, last: false,
+        },
+        {
+          favoriteId: 1, name: '＊＊은행 정기예금', kind: 'account', periodCode: 'UNDER_12M',
+          maturityMonths: 6, fromMonth: 7, toMonth: 18, months: 12,
+          invest: 12_000_000, amount: 12_180_000, afterTaxRate: 3, last: true,
+        },
+      ],
+    },
   },
   completedSteps: [],
 }
