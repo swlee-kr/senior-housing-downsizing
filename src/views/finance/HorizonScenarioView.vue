@@ -97,13 +97,13 @@ const parking = computed(
 const segmentByFavoriteId = computed(() => {
   const map = new Map();
   for (const seg of plan.value.segments) {
-    if (seg.favoriteId) map.set(seg.favoriteId, seg);
+    if (seg.favoriteId) map.set(String(seg.favoriteId), seg);
   }
   return map;
 });
 
 function investOf(favoriteId) {
-  return segmentByFavoriteId.value.get(favoriteId)?.invest || 0;
+  return segmentByFavoriteId.value.get(String(favoriteId))?.invest || 0;
 }
 
 // 비율은 서버가 낸 값을 반올림만 해서 쓴다. 여기서 다시 나누면 요약 화면·PDF와 어긋난다.
@@ -112,7 +112,7 @@ function pct(segment) {
 }
 
 function investPct(favoriteId) {
-  return pct(segmentByFavoriteId.value.get(favoriteId));
+  return pct(segmentByFavoriteId.value.get(String(favoriteId)));
 }
 
 // 개월 수 → 전체 기간 대비 가로 비율(%)
