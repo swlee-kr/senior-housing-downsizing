@@ -4,6 +4,8 @@ import { computed } from 'vue'
 const emit = defineEmits(['close'])
 const props = defineProps({
   page: { type: Boolean, default: false },
+  /** 이 화면은 관심매물과 매물 상세 두 곳에서 열려 돌아갈 곳이 다르다. */
+  backLabel: { type: String, default: '← 관심 매물로 돌아가기' },
   weights: { type: Object, default: () => ({ safetyWeight: 60, convenienceWeight: 20, assetWeight: 20 }) },
 })
 
@@ -51,7 +53,7 @@ const tabs = computed(() => categories.value.map(({ key, title, weight }) => ({ 
   <div :class="page ? 'evaluation-page' : 'evaluation-backdrop'" @click.self="!page && emit('close')">
     <section class="evaluation-modal" :class="{ 'evaluation-modal--page': page }" aria-labelledby="evaluation-title">
       <header class="evaluation-header">
-        <button v-if="page" type="button" class="back-button" @click="emit('close')">← 관심 매물로 돌아가기</button>
+        <button v-if="page" type="button" class="back-button" @click="emit('close')">{{ backLabel }}</button>
         <h2 id="evaluation-title">평가 방법 상세보기</h2>
         <p>설문에서 선택한 페르소나 가중치와 매물 평가 기준이에요.</p>
       </header>
