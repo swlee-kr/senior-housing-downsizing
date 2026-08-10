@@ -348,7 +348,7 @@ function showProductDetail(product) {
             </div>
             <p class="p-reason-wrap">
               <span class="p-reason-icon">💬</span>
-              <span class="p-reason-text" v-html="highlightCompareText(p.recommendReason)"></span>
+              <span class="p-reason-text" v-html="highlightCompareText(p.comparisonNote || p.recommendReason)"></span>
             </p>
 
 
