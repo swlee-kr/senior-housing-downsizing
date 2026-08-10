@@ -103,11 +103,16 @@ onMounted(async () => {
       }
     }
 
-    // 빈 기간(상품 0개) 감지 → 스토어에 저장
-    const emptyPeriodCodes = rawPeriods
-      .filter((p) => !p.products || p.products.length === 0)
+    // 선택 불가 기간(상품 0개 또는 모든 상품이 🔒 락인 기간) 감지 → 스토어에 저장
+    const unselectablePeriodCodes = rawPeriods
+      .filter(
+        (p) =>
+          !p.products ||
+          p.products.length === 0 ||
+          p.products.every((prod) => !rec.productActive(prod.termMonths))
+      )
       .map((p) => p.code);
-    rec.setEmptyPeriods(emptyPeriodCodes);
+    rec.setEmptyPeriods(unselectablePeriodCodes);
 
     // 찜은 "다음"을 눌러야 서버에 저장된다. 그 전에 새로고침하면 스토어가 비어
     // 하트가 전부 풀린다. 저장돼 있던 것이 있으면 방금 받은 목록에서 되찾는다.
@@ -163,14 +168,23 @@ function highlightCompareText(text) {
   if (!text) return '';
   // 쓸데없는 개행 문자(\r\n, \r, \n)를 공백으로 전부 치환하여 한 줄로 펴줍니다.
   const cleaned = text.replace(/\r\n|\r|\n/g, ' ');
-  
-  // 대괄호 [...] 패턴을 찾아 인라인 강조 칩 스타일로 변환
-  return cleaned.replace(/\[([^\]]+)\]/g, (match, p1) => {
+
+  // 1) 대괄호 [...] 패턴을 찾아 인라인 강조 칩 스타일로 변환
+  let res = cleaned.replace(/\[([^\]]+)\]/g, (match, p1) => {
     const isPlus = p1.includes('+');
     const isMinus = p1.includes('-');
     const colorClass = isPlus ? 'highlight-plus' : (isMinus ? 'highlight-minus' : 'highlight-default');
     return `<span class="badge-inline ${colorClass}">${p1}</span>`;
   });
+
+  // 2) 대괄호 없는 "금리 우위 +X.XX%p" 패턴도 초록색 굵은 강조 뱃지로 자동 변환 (중복 처리 방지)
+  if (!res.includes('highlight-plus')) {
+    res = res.replace(/(금리\s*우위\s*\+[0-9.]+%p?)/gi, (match) => {
+      return `<span class="badge-inline highlight-plus">${match}</span>`;
+    });
+  }
+
+  return res;
 }
 
 
@@ -201,6 +215,10 @@ async function goFavorites() {
   router.push('/finance/horizon');
 }
 
+function goCondition() {
+  router.push('/recommendation');
+}
+
 // 상세정보 페이지로 이동
 function showProductDetail(product) {
   router.push({
@@ -217,7 +235,10 @@ function showProductDetail(product) {
       <!-- 헤더 -->
       <header v-if="!loading" class="r-head">
         <div class="r-head-left">
-          <h1 class="r-title">기간별 추천 금융상품</h1>
+          <div class="r-title-row">
+            <button type="button" class="top-back-btn" @click="goCondition">← 이전</button>
+            <h1 class="r-title">기간별 추천 금융상품</h1>
+          </div>
           <p class="r-sub">
             투자 금액 <b>{{ formatKRW(rec.investAmount) }}</b>을 언제 쓸 돈인지에 따라
             <b>{{ periodLabels }}</b> {{ PERIOD_OPTIONS.length }}개 구간으로 나눠 담았어요.
@@ -373,6 +394,9 @@ function showProductDetail(product) {
       </section>
 
       <div v-if="!loading && !error" class="next-row">
+        <button class="secondary-btn cta-prev" type="button" @click="goCondition">
+          ← 이전 (조건 수정)
+        </button>
         <button class="primary-btn cta" type="button" @click="goFavorites">
           담은 상품으로 비율 정하기 →
         </button>
@@ -710,8 +734,53 @@ function showProductDetail(product) {
 .p-card.is-locked { border-color: #e7cfc9; background: #fdf8f7; }
 .p-locked-note { margin: 0 0 12px; font-size: 12px; font-weight: 700; color: #c0442e; line-height: 1.45; }
 
-.next-row { display: flex; justify-content: flex-end; margin-top: 10px; }
-.cta { width: auto; min-width: 260px; margin: 0; padding: 15px 30px; }
+.r-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.top-back-btn {
+  background: #fff;
+  border: 1.5px solid var(--card-border, #d9d4cc);
+  border-radius: 8px;
+  color: var(--text-muted, #777267);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 12px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  transition: background 0.15s, color 0.15s;
+}
+.top-back-btn:hover {
+  background: #f7f5f0;
+  color: var(--text-dark, #2f2d29);
+}
+
+.next-row { display: flex; justify-content: space-between; align-items: stretch; gap: 24px; margin-top: 20px; padding: 0 12px; }
+.cta-prev {
+  flex: 1;
+  max-width: 300px;
+  padding: 15px 24px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid var(--card-border, #d9d4cc);
+  color: #444;
+  font-size: 15.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cta-prev:hover {
+  background: #f7f5f0;
+  color: #111;
+}
+.cta { flex: 1; max-width: 300px; margin: 0; padding: 15px 24px; }
 
 /* 푸터 */
 .rec-footer { background: #46413a; color: #cdc7bc; margin-top: 36px; }
