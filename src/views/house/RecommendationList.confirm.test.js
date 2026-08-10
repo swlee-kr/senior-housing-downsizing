@@ -113,3 +113,56 @@ describe("추천 매물 화면의 확인창", () => {
     expect(push).toHaveBeenCalledWith("/survey?mode=conditions");
   });
 });
+
+describe("관심 매물 상한 알림", () => {
+  let wrapper;
+
+  beforeEach(async () => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    wrapper = mount(RecommendationList, {
+      global: { stubs: { HomeCard: true, HomeMapView: true, PurchaseCostPanel: true } },
+    });
+    await wrapper.vm.$nextTick();
+  });
+
+  it("카드가 올려보낸 메시지를 alert 대신 팝업으로 띄운다", async () => {
+    wrapper.vm.showNotice("관심 매물은 최대 3곳까지 담을 수 있어요.");
+    await wrapper.vm.$nextTick();
+
+    const dialog = wrapper.find(".confirm-dialog");
+    expect(dialog.exists()).toBe(true);
+    expect(dialog.text()).toContain("최대 3곳까지");
+  });
+
+  it("3곳을 다 채웠으면 무엇을 해야 하는지까지 알려준다", async () => {
+    wrapper.vm.showNotice("관심 매물은 최대 3곳까지 담을 수 있어요.");
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain("이미 담은 매물 중 하나를 먼저 빼주세요");
+    const goButton = wrapper
+      .findAll("button")
+      .find((b) => b.text().includes("담은 매물 보러 가기"));
+    expect(goButton).toBeDefined();
+
+    await goButton.trigger("click");
+    expect(push).toHaveBeenCalledWith("/favorite-home");
+  });
+
+  it("메시지가 없으면 기본 문구를 쓴다", async () => {
+    wrapper.vm.showNotice(undefined);
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain("관심 매물을 처리하지 못했어요.");
+  });
+
+  it("알겠어요를 누르면 닫힌다", async () => {
+    wrapper.vm.showNotice("관심 매물은 최대 3곳까지 담을 수 있어요.");
+    await wrapper.vm.$nextTick();
+
+    const ok = wrapper.findAll("button").find((b) => b.text() === "알겠어요");
+    await ok.trigger("click");
+
+    expect(wrapper.find(".confirm-dialog").exists()).toBe(false);
+  });
+});

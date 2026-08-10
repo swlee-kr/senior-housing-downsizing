@@ -54,6 +54,7 @@
             :home="home"
             :is-selected="home.id === selectedPropertyId"
             @select="selectProperty"
+            @notify="showNotice"
           />
         </div>
 
@@ -137,6 +138,34 @@
       </div>
     </div>
 
+    <div v-if="notice" class="confirm-backdrop" @click.self="closeNotice">
+      <section
+        class="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="notice-title"
+      >
+        <h2 id="notice-title" class="confirm-title">{{ notice }}</h2>
+        <p v-if="isFavoriteLimit" class="confirm-body">
+          새로 담으시려면 이미 담은 매물 중 하나를 먼저 빼주세요.
+        </p>
+
+        <div class="confirm-actions">
+          <button
+            v-if="isFavoriteLimit"
+            class="confirm-cancel"
+            type="button"
+            @click="goToFavorites"
+          >
+            담은 매물 보러 가기
+          </button>
+          <button class="confirm-ok" type="button" @click="closeNotice">
+            알겠어요
+          </button>
+        </div>
+      </section>
+    </div>
+
     <div
       v-if="confirmCopy"
       class="confirm-backdrop"
@@ -218,6 +247,9 @@ const MIN_PANEL_HEIGHT = 380;
 const selectedPropertyId = ref(null);
 // 지도에서 핀을 눌러 미니 카드로 띄운 매물. 선택과는 별개다.
 const pinnedId = ref(null);
+
+/** 관심 매물 상한. 비교 화면이 3열 기준이라 그 이상은 담아도 볼 수 없다. */
+const FAVORITE_LIMIT = 3;
 
 const displayedHomes = computed(() => homes.value.slice(0, 5));
 const hasHomes = computed(() => displayedHomes.value.length > 0);
@@ -336,8 +368,27 @@ async function togglePinFavorite(homeId) {
   try {
     await favStore.toggleFavorite(homeId);
   } catch (error) {
-    alert(error?.response?.data?.message || error?.message || '관심 매물을 처리하지 못했습니다.');
+    showNotice(error?.response?.data?.message || error?.message);
   }
+}
+
+// 관심 매물 담기가 막혔을 때 띄우는 알림. 카드와 지도 핀이 함께 쓴다.
+const notice = ref('');
+
+function showNotice(message) {
+  notice.value = message || '관심 매물을 처리하지 못했어요.';
+}
+
+function closeNotice() {
+  notice.value = '';
+}
+
+// 3곳을 다 채워서 막힌 경우에는 무엇을 해야 하는지까지 알려준다.
+const isFavoriteLimit = computed(() => favStore.count >= FAVORITE_LIMIT);
+
+function goToFavorites() {
+  closeNotice();
+  router.push('/favorite-home');
 }
 
 // 두 동작 모두 담아둔 매물을 지운다. 되돌릴 수 없으므로 먼저 물어본다.
