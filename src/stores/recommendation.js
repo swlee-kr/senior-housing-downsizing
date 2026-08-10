@@ -56,7 +56,7 @@ export const useRecommendationStore = defineStore('recommendation', {
     additionalDeposit: 0, // 원. 추가로 굴릴 돈(+)
     immediateExpense: 0, // 원. 당장 쓸 긴급 돈(-)
     monthlyNeed: 1_000_000, // 원. 기본 100만원 (매달 꺼내 쓸 생활비). ConditionView에서 조정한다.
-    riskLevel: 'VERY_LOW',
+    riskLevel: null, // 반드시 사용자가 골라야 한다. null이면 다음으로 못 넘어간다(위험도 미선택 = 고위험 포함 조회 방지).
     periodCode: PERIOD_OPTIONS[0].code,
     // 찜: PERIOD_OPTIONS의 기간 구간당 상품 1개 슬롯. 구간 정의는 portfolioAllocation.js가 단일 소스다.
     favorites: Object.fromEntries(PERIOD_OPTIONS.map((o) => [o.code, null])),

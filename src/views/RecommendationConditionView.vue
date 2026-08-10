@@ -113,6 +113,10 @@ function submit() {
     alert(validationError.value)
     return
   }
+  if (!rec.riskLevel) {
+    alert('위험도를 먼저 선택해 주세요.')
+    return
+  }
   router.push('/recommendation/result')
 }
 
@@ -400,7 +404,7 @@ onUnmounted(() => {
           <button
             type="button"
             class="primary-btn submit-btn"
-            :class="{ disabled: validationError }"
+            :class="{ disabled: validationError || !rec.riskLevel }"
             @click="submit"
           >
             4단계 만기 추천 상품 보기 →
