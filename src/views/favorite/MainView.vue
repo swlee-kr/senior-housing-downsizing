@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { favoriteStore } from '@/stores/favoriteStore'
 import { useRecommendationStore } from '@/stores/recommendation'
 import { formatPyeong } from '@/utils/area'
-import { purchaseSummary } from '@/utils/house/purchaseCost'
+import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost'
 import { Heart, LoaderCircle, X } from '@lucide/vue'
 import {
   getFavoriteProperties,
@@ -60,7 +60,11 @@ async function loadFavorites() {
   loading.value = true
   errorMessage.value = ''
   try {
-    homes.value = await getFavoriteProperties()
+    const favorites = await getFavoriteProperties()
+    // 취득세·중개보수는 서버가 계산한다. 값이 다 차기 전에 목록을 그리면
+    // 총 지출과 남는 돈이 0원으로 잠깐 보이므로 받아온 뒤에 넣는다.
+    await loadPurchaseSummaries(favorites)
+    homes.value = favorites
   } catch (error) {
     errorMessage.value = error.response?.data?.message || '관심 매물을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
   } finally {

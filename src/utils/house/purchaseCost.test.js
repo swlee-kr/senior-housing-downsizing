@@ -1,64 +1,106 @@
-import { describe, expect, it } from 'vitest'
-import { calculateBrokerageFee, calculatePurchaseCost, purchaseSummary } from './purchaseCost'
+// 세율 자체는 백엔드 PurchaseCostCalculatorTest 가 검증한다.
+// 여기서는 "언제 서버를 부르고, 언제 안 부르는지"만 본다.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchPurchaseCosts } from '@/api/purchaseCostApi'
+import { loadPurchaseSummaries, purchaseSummary, resetPurchaseSummaries } from './purchaseCost'
 
-describe('calculatePurchaseCost (취득 관련 세금)', () => {
-  it('6억 이하는 취득세 1% + 교육세 0.1%', () => {
-    const c = calculatePurchaseCost(380_000_000, 59)
-    expect(c.acquisitionTax).toBe(3_800_000)
-    expect(c.educationTax).toBe(380_000)
-    expect(c.totalTax).toBe(4_180_000)
+vi.mock('@/api/purchaseCostApi', () => ({ fetchPurchaseCosts: vi.fn() }))
+
+const home = { housePrice: 380_000_000, houseSize: 59, netProceedsAmount: 500_000_000 }
+
+/** 서버가 내려주는 모양. 금액은 백엔드 테스트와 같은 기준값이다. */
+function serverResult(overrides = {}) {
+  return {
+    buyPrice: 380_000_000,
+    purchaseCost: { acquisitionTax: 3_800_000, ruralTax: 0, educationTax: 380_000, totalTax: 4_180_000, acquisitionRate: 0.01, steps: [] },
+    brokerage: { baseFee: 1_520_000, vat: 152_000, total: 1_672_000, rate: 0.004, cap: null, steps: [] },
+    totalPurchaseAmount: 385_852_000,
+    netProceedsAmount: 500_000_000,
+    remainingAfterPurchase: 114_148_000,
+    ...overrides,
+  }
+}
+
+describe('purchaseCost', () => {
+  beforeEach(() => {
+    resetPurchaseSummaries()
+    vi.mocked(fetchPurchaseCosts).mockReset()
   })
 
-  it('전용 85㎡ 초과면 농특세 0.2%가 붙는다', () => {
-    const small = calculatePurchaseCost(380_000_000, 85)
-    const big = calculatePurchaseCost(380_000_000, 100)
-    expect(small.ruralTax).toBe(0)
-    expect(big.ruralTax).toBe(760_000)
-    expect(big.totalTax - small.totalTax).toBe(760_000)
+  it('불러오기 전에는 0으로 채운 값을 준다', () => {
+    const summary = purchaseSummary(home)
+    expect(summary.totalPurchaseAmount).toBe(0)
+    expect(summary.purchaseCost.totalTax).toBe(0)
+    expect(summary.brokerage.total).toBe(0)
   })
 
-  it('면적을 모르면 국민주택으로 보고 농특세를 매기지 않는다', () => {
-    expect(calculatePurchaseCost(380_000_000, null).ruralTax).toBe(0)
+  it('매물이 없어도 터지지 않는다', () => {
+    expect(purchaseSummary(null).remainingAfterPurchase).toBe(0)
   })
 
-  it('6~9억 구간은 취득세율이 선형으로 오른다', () => {
-    const c = calculatePurchaseCost(750_000_000, 59)
-    expect(c.acquisitionTax).toBe(15_000_000) // 세율 2%
-    expect(c.educationTax).toBe(1_500_000) // 취득세율의 10%
-  })
-})
+  it('불러온 뒤에는 서버가 준 값을 그대로 준다', async () => {
+    vi.mocked(fetchPurchaseCosts).mockResolvedValue([serverResult()])
 
-describe('calculateBrokerageFee (중개보수)', () => {
-  it('한도액이 있는 구간은 한도를 넘지 않는다', () => {
-    expect(calculateBrokerageFee(45_000_000).brokerageFee).toBe(250_000) // 요율대로면 27만
-    expect(calculateBrokerageFee(180_000_000).brokerageFee).toBe(800_000) // 요율대로면 90만
-  })
+    await loadPurchaseSummaries([home])
 
-  it('한도가 없는 구간은 요율 그대로고 부가세가 10% 별도다', () => {
-    const f = calculateBrokerageFee(380_000_000)
-    expect(f.brokerageFee).toBe(1_520_000)
-    expect(f.vat).toBe(152_000)
-  })
-})
-
-describe('purchaseSummary (매수 총액과 남는 돈)', () => {
-  const home = { housePrice: 380_000_000, houseSize: 59, netProceedsAmount: 500_000_000 }
-
-  it('매수가 + 취득세 + 중개보수(부가세 포함)가 총액이다', () => {
     expect(purchaseSummary(home).totalPurchaseAmount).toBe(385_852_000)
-  })
-
-  it('실수령액에서 총액을 빼면 남는 돈이다', () => {
     expect(purchaseSummary(home).remainingAfterPurchase).toBe(114_148_000)
   })
 
-  it('실수령액이 총액보다 적으면 음수가 아니라 0이다', () => {
+  it('가격·면적·실수령액이 같은 매물은 한 번만 물어본다', async () => {
+    vi.mocked(fetchPurchaseCosts).mockResolvedValue([serverResult()])
+
+    await loadPurchaseSummaries([home, { ...home }])
+    await loadPurchaseSummaries([home])
+
+    expect(fetchPurchaseCosts).toHaveBeenCalledTimes(1)
+    expect(fetchPurchaseCosts).toHaveBeenCalledWith([
+      { housePrice: 380_000_000, houseSize: 59, netProceedsAmount: 500_000_000 },
+    ])
+  })
+
+  it('실수령액이 바뀌면 남는 돈이 달라지므로 다시 물어본다', async () => {
+    vi.mocked(fetchPurchaseCosts)
+      .mockResolvedValueOnce([serverResult()])
+      .mockResolvedValueOnce([serverResult({ netProceedsAmount: 100_000_000, remainingAfterPurchase: 0 })])
+
+    await loadPurchaseSummaries([home])
     const poor = { ...home, netProceedsAmount: 100_000_000 }
+    await loadPurchaseSummaries([poor])
+
+    expect(fetchPurchaseCosts).toHaveBeenCalledTimes(2)
+    expect(purchaseSummary(home).remainingAfterPurchase).toBe(114_148_000)
     expect(purchaseSummary(poor).remainingAfterPurchase).toBe(0)
   })
 
-  it('매물이 없으면 전부 0으로 떨어진다', () => {
-    expect(purchaseSummary(null).totalPurchaseAmount).toBe(0)
-    expect(purchaseSummary(null).remainingAfterPurchase).toBe(0)
+  it('여러 매물은 한 번에 묶어서 물어보고 순서대로 짝지운다', async () => {
+    const other = { housePrice: 750_000_000, houseSize: 100, netProceedsAmount: 500_000_000 }
+    vi.mocked(fetchPurchaseCosts).mockResolvedValue([
+      serverResult(),
+      serverResult({ buyPrice: 750_000_000, totalPurchaseAmount: 772_012_000, remainingAfterPurchase: 0 }),
+    ])
+
+    await loadPurchaseSummaries([home, other])
+
+    expect(fetchPurchaseCosts).toHaveBeenCalledTimes(1)
+    expect(purchaseSummary(home).buyPrice).toBe(380_000_000)
+    expect(purchaseSummary(other).buyPrice).toBe(750_000_000)
+  })
+
+  it('전부 이미 받아둔 상태면 서버를 부르지 않는다', async () => {
+    vi.mocked(fetchPurchaseCosts).mockResolvedValue([serverResult()])
+    await loadPurchaseSummaries([home])
+    vi.mocked(fetchPurchaseCosts).mockClear()
+
+    await loadPurchaseSummaries([home])
+
+    expect(fetchPurchaseCosts).not.toHaveBeenCalled()
+  })
+
+  it('서버가 실패하면 0원을 진짜 금액처럼 굳히지 않고 에러를 올린다', async () => {
+    vi.mocked(fetchPurchaseCosts).mockRejectedValue(new Error('boom'))
+
+    await expect(loadPurchaseSummaries([home])).rejects.toThrow('boom')
+    expect(purchaseSummary(home).totalPurchaseAmount).toBe(0)
   })
 })
