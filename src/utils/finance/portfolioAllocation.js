@@ -14,6 +14,20 @@ export function periodOf(months) {
   return PERIOD_OPTIONS.find((o) => m <= o.maxMonths) ?? PERIOD_OPTIONS[PERIOD_OPTIONS.length - 1];
 }
 
+/**
+ * 종목명에서 만기(YYYY-MM)를 뽑는다. 존속기한형 채권 ETF는 만기가 이름에만 있어서
+ * (예: "KODEX 26-12 금융채", "KODEX 2028-12 회사채") 필드가 없을 때 이걸로 유추한다.
+ * - 연도: 4자리(2028) 우선, 없으면 2자리(26)→20XX
+ * - 월: 1~12만 인정 → "국고채10-20년"(잔존기간 범위)의 "20"을 만기로 오인하지 않는다.
+ * 매칭 없으면 null(만기형 아님). 정확한 '일'까지는 이름에 없으므로 월 단위까지만.
+ */
+export function maturityFromName(name) {
+  const m = String(name || "").match(/\b(20\d{2}|\d{2})-(0[1-9]|1[0-2]|[1-9])\b/);
+  if (!m) return null;
+  const year = m[1].length === 2 ? "20" + m[1] : m[1];
+  return `${year}-${m[2].padStart(2, "0")}`;
+}
+
 // 파킹통장·CMA 버킷은 상품이 아니라 위 표에 없다. 서버가 periodCode "PARK"로 내려준다.
 const PARK = { code: "PARK", short: "즉시 인출", css: "park" };
 
