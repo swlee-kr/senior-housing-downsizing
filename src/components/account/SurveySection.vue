@@ -146,8 +146,13 @@ const pickedCount = computed(
 
 /**
  * 각 단계를 마쳤는지는 짐작하지 않고 남아 있는 자취로 판단한다.
- * 매물 추천만은 따로 볼 자취가 없다 — 설문을 마치면 그때 추천이 만들어지므로
+ *
+ * <p>매물 추천만은 따로 볼 자취가 없다 — 설문을 마치면 그때 추천이 만들어지므로
  * 설문 완료를 곧 추천 완료로 본다.
+ *
+ * <p>요약 보고서는 만들고 버리는 방식이라 본 적이 있는지 알 방법이 없다.
+ * 앞 단계가 다 됐다고 완료로 치면, 열어 보지도 않은 보고서에 체크가 찍힌다.
+ * 볼 수 있다고만 알리고 완료로는 세지 않는다.
  */
 const flow = computed(() => {
   const done = {
@@ -157,7 +162,7 @@ const flow = computed(() => {
     finance: products.value.length > 0,
     result: false,
   }
-  done.result = done.favorite && done.finance
+  const readyForReport = done.favorite && done.finance
 
   const note = {
     survey: current.value?.date ?? '',
@@ -166,7 +171,7 @@ const flow = computed(() => {
       ? `${favorites.value.length}곳 담음${pickedCount.value ? ` · ${pickedCount.value}곳 선택` : ''}`
       : '',
     finance: products.value.length ? `${products.value.length}개 담음` : '',
-    result: done.result ? '볼 수 있어요' : '',
+    result: readyForReport ? '이제 보실 수 있어요' : '',
   }
 
   return SERVICE_FLOW.map((step) => ({ ...step, done: done[step.key], note: note[step.key] }))
@@ -271,11 +276,9 @@ onMounted(async () => {
           class="fill-btn wide"
           @click="router.push(nextStep.to)"
         >
-          {{ nextStep.label }}부터 이어서 하기 →
+          {{ nextStep.key === 'result' ? '요약 보고서 보기' : `${nextStep.label}부터 이어서 하기` }} →
         </button>
-        <button v-else type="button" class="fill-btn wide" @click="router.push('/summary')">
-          요약 보고서 보기 →
-        </button>
+
       </div>
 
       <div class="sub-head spaced">
