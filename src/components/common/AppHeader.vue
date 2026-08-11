@@ -1,9 +1,9 @@
 <template>
   <header class="header">
-    <div class="logo-area">
-      <img :src="logo" class="logo" />
+    <button type="button" class="logo-area" @click="goHome">
+      <img :src="logo" class="logo" alt="" />
       <span class="title-name">홀가(家)분</span>
-    </div>
+    </button>
 
     <div class="right-area">
       <button class="mypage-btn" @click="router.push('/me')">마이페이지</button>
@@ -18,9 +18,16 @@ import logo from '@/assets/jiphyeonjeon-header-logo.png';
 import { authStore } from '@/stores/authStore.js';
 import { useRouter } from 'vue-router';
 import { computed } from 'vue';
+import { useSurveyStore } from '@/stores/survey';
 
 const router = useRouter();
+const survey = useSurveyStore();
 const userName = computed(() => authStore.state.user?.name || authStore.state.user?.userName || '회원');
+
+/** 설문을 마친 분은 추천 목록으로, 아직이면 설문으로 보낸다. */
+function goHome() {
+  router.push(survey.done ? '/recommend' : '/survey');
+}
 
 async function handleLogout() {
   await authStore.logout()
@@ -39,6 +46,9 @@ async function handleLogout() {
 }
 
 .logo-area {
+  border: 0;
+  background: none;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 8px;

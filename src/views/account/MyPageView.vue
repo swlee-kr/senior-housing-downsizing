@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppHeader from '@/components/common/AppHeader.vue'
 import { MYPAGE_MENU } from '@/constants/support'
+import { useSurveyStore } from '@/stores/survey'
+import { ArrowLeft } from '@lucide/vue'
 import AccountInfoSection from '@/components/account/AccountInfoSection.vue'
 import SurveySection from '@/components/account/SurveySection.vue'
 import ReportSection from '@/components/account/ReportSection.vue'
@@ -11,6 +13,12 @@ import WithdrawSection from '@/components/account/WithdrawSection.vue'
 
 const route = useRoute()
 const router = useRouter()
+const survey = useSurveyStore()
+
+/** 설문을 마친 분은 추천 목록으로, 아직이면 설문으로 돌아간다. */
+function leave() {
+  router.push(survey.done ? '/recommend' : '/survey')
+}
 
 const SECTIONS = {
   account: AccountInfoSection,
@@ -48,6 +56,10 @@ const section = computed(() => SECTIONS[current.value])
 
     <div class="layout">
       <nav class="side" aria-label="마이페이지 메뉴">
+        <button type="button" class="leave-btn" @click="leave">
+          <ArrowLeft :size="17" aria-hidden="true" />서비스로 돌아가기
+        </button>
+
         <h1 class="side-title">마이페이지</h1>
 
         <ul class="side-list">
@@ -237,6 +249,25 @@ const section = computed(() => SECTIONS[current.value])
   position: sticky;
   top: 24px;
   align-self: start;
+}
+
+.leave-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 18px;
+  padding: 9px 15px;
+  border: 1px solid #ddd8d0;
+  border-radius: 8px;
+  background: #fff;
+  color: #625c54;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.leave-btn:hover {
+  border-color: #ffb800;
+  color: #a27617;
 }
 
 .side-title {
