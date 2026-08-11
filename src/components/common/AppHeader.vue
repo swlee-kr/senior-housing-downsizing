@@ -6,7 +6,7 @@
     </button>
 
     <div class="right-area">
-      <button class="mypage-btn" @click="router.push('/me')">마이페이지</button>
+      <button class="mypage-btn" @click="goToMyPage">마이페이지</button>
       <span class="user-name">{{ userName }}님 환영합니다.</span>
       <button class="logout-btn" @click="handleLogout">로그아웃</button>
     </div>
@@ -16,13 +16,19 @@
 <script setup>
 import logo from '@/assets/jiphyeonjeon-header-logo.png';
 import { authStore } from '@/stores/authStore.js';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { computed } from 'vue';
 import { useSurveyStore } from '@/stores/survey';
 
 const router = useRouter();
+const route = useRoute();
 const survey = useSurveyStore();
 const userName = computed(() => authStore.state.user?.name || authStore.state.user?.userName || '회원');
+
+/** 어느 화면에서 들어왔는지 남긴다. 마이페이지가 그 자리로 되돌려 보낸다. */
+function goToMyPage() {
+  router.push({ path: '/me', query: { from: route.fullPath } });
+}
 
 /** 설문을 마친 분은 추천 목록으로, 아직이면 설문으로 보낸다. */
 function goHome() {

@@ -89,6 +89,19 @@ function stageOf(progress) {
   }
 }
 
+/**
+ * 그 설문이 멈춘 자리로 보낸다. 설문 화면부터 다시 밟게 하면
+ * 이미 끝낸 단계를 또 지나야 한다.
+ */
+function goToStage(survey) {
+  const stage = stageOf(survey.progress)
+  if (!stage) {
+    router.push(`/survey/${survey.surveyId}?mode=resume`)
+    return
+  }
+  router.push(SERVICE_FLOW[stage.reached - 1].to)
+}
+
 function stageDetail(progress) {
   const parts = []
   if (progress.recommendedCount) parts.push(`추천 ${progress.recommendedCount}곳`)
@@ -301,12 +314,8 @@ onMounted(async () => {
               </span>
             </div>
 
-            <button
-              type="button"
-              class="fill-btn"
-              @click="router.push(`/survey/${survey.surveyId}?mode=resume`)"
-            >
-              이 조건으로 다시 보기
+            <button type="button" class="fill-btn" @click="goToStage(survey)">
+              {{ stageOf(survey.progress)?.label ?? '설문' }} 이어보기
             </button>
           </li>
         </ul>

@@ -15,8 +15,20 @@ const route = useRoute()
 const router = useRouter()
 const survey = useSurveyStore()
 
-/** 설문을 마친 분은 추천 목록으로, 아직이면 설문으로 돌아간다. */
+/**
+ * 마이페이지를 누른 그 화면으로 되돌아간다.
+ * from 은 주소창으로도 들어올 수 있어 내부 경로만 받는다.
+ * (//evil.com 같은 값은 브라우저가 외부 주소로 읽는다.)
+ * 들어온 자취가 없으면 설문 완료 여부로 정한다.
+ */
 function leave() {
+  const from = route.query.from
+  const isInternalPath =
+    typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
+  if (isInternalPath && !from.startsWith('/me')) {
+    router.push(from)
+    return
+  }
   router.push(survey.done ? '/recommend' : '/survey')
 }
 
@@ -44,7 +56,10 @@ watch(
 function select(key) {
   if (key === current.value) return
   current.value = key
-  router.replace({ path: '/me', query: key === 'account' ? {} : { tab: key } })
+  // 칸을 옮겨도 어디서 들어왔는지는 그대로 들고 간다.
+  const query = { ...route.query }
+  key === 'account' ? delete query.tab : (query.tab = key)
+  router.replace({ path: '/me', query })
 }
 
 const section = computed(() => SECTIONS[current.value])
