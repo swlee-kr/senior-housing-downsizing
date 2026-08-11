@@ -32,7 +32,13 @@ function isSelectedYears(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-export function validateSalePrice({ purchasePrice, expectedSalePrice } = {}) {
+export function validateSalePrice({
+  purchasePrice,
+  expectedSalePrice,
+  holdingYears,
+  residenceYears,
+  isRegulatedArea,
+} = {}) {
   const errors = {};
   if (!isPositiveAmount(purchasePrice)) {
     errors.purchasePrice = MESSAGES.purchasePrice;
@@ -44,15 +50,6 @@ export function validateSalePrice({ purchasePrice, expectedSalePrice } = {}) {
   } else if (amountOverLimit(expectedSalePrice)) {
     errors.expectedSalePrice = MESSAGES.amountTooLarge;
   }
-  return errors;
-}
-
-export function validateHoldingPeriod({
-  holdingYears,
-  residenceYears,
-  isRegulatedArea,
-} = {}) {
-  const errors = {};
   if (!isSelectedYears(holdingYears)) {
     errors.holdingYears = MESSAGES.holdingYears;
   }
@@ -138,7 +135,6 @@ export function validateDesiredRegions({ desiredRegions } = {}) {
 
 export const VALIDATORS = {
   SALE_PRICE: validateSalePrice,
-  HOLDING_PERIOD: validateHoldingPeriod,
   TAX_SUMMARY: validateTaxSummary,
   MORTGAGE: validateMortgage,
   RESERVE_BUDGET: validateReserveBudget,

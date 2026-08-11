@@ -8,7 +8,6 @@ import SurveyIntro from "@/components/survey/SurveyIntro.vue";
 import SurveyProgress from "@/components/survey/SurveyProgress.vue";
 import SurveySearchingOverlay from "@/components/survey/SurveySearchingOverlay.vue";
 import SurveyStep1 from "@/components/survey/SurveyStep1.vue";
-import SurveyStep2 from "@/components/survey/SurveyStep2.vue";
 import SurveyStep3 from "@/components/survey/SurveyStep3.vue";
 import SurveyStep4 from "@/components/survey/SurveyStep4.vue";
 import SurveyStep5 from "@/components/survey/SurveyStep5.vue";
@@ -26,7 +25,6 @@ const route = useRoute();
 
 const STEP_COMPONENTS = [
   SurveyStep1,
-  SurveyStep2,
   SurveyStep3,
   SurveyStep4,
   SurveyStep5,

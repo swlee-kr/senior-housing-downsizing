@@ -2,28 +2,42 @@
 import { computed } from "vue";
 
 /**
- * 설문 제출 후 추천 목록으로 넘어가는 동안 보여주는 "집 찾는 중" 카드.
+ * 기다리는 동안 보여주는 카드. 설문 제출과 매물 점수 상세가 함께 쓴다.
  *
  * 백엔드가 진행률을 주지 않으므로 %는 부모가 시간에 따라 올려주는 연출값이다.
  * 메시지는 구간에 따라 갈린다. (피그마: 0/25/50·75/100%)
+ * 기본값은 설문 문구다. 다른 화면은 messages 로 갈아 끼운다.
  */
 const props = defineProps({
   progress: { type: Number, default: 0 },
+  icon: { type: String, default: "🔍" },
+  eyebrow: { type: String, default: "곧 결과를 보여드릴게요" },
+  /** [0~24%, 25~49%, 50~99%, 100%] 순서 */
+  messages: {
+    type: Array,
+    default: () => [
+      "조건에 맞는 동네부터 찾고 있어요",
+      "후보 매물들 하나씩 살펴보는 중이에요",
+      "안전·편리·자산 점수 매기고 있어요",
+      "딱 맞는 곳 골랐어요!",
+    ],
+  },
 });
 
 const message = computed(() => {
-  if (props.progress >= 100) return "딱 맞는 곳 골랐어요!";
-  if (props.progress >= 50) return "안전·편리·자산 점수 매기고 있어요";
-  if (props.progress >= 25) return "후보 매물들 하나씩 살펴보는 중이에요";
-  return "조건에 맞는 동네부터 찾고 있어요";
+  const [start, quarter, half, done] = props.messages;
+  if (props.progress >= 100) return done;
+  if (props.progress >= 50) return half;
+  if (props.progress >= 25) return quarter;
+  return start;
 });
 </script>
 
 <template>
   <div class="searching-backdrop" role="status" aria-live="polite">
     <div class="searching-card">
-      <div class="searching-icon" aria-hidden="true">🔍</div>
-      <p class="searching-eyebrow">곧 결과를 보여드릴게요</p>
+      <div class="searching-icon" aria-hidden="true">{{ icon }}</div>
+      <p class="searching-eyebrow">{{ eyebrow }}</p>
       <p class="searching-message">{{ message }}</p>
       <div class="searching-track">
         <div class="searching-fill" :style="{ width: `${progress}%` }"></div>

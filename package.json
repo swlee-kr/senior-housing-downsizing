@@ -15,8 +15,6 @@
     "@vitejs/plugin-vue": "latest",
     "axios": "latest",
     "bootstrap": "^5.3.8",
-    "html2canvas": "^1.4.1",
-    "jspdf": "^4.2.1",
     "pinia": "^4.0.2",
     "vite": "latest",
     "vue": "latest",

@@ -18,6 +18,22 @@
                 <span>취득세({{ acquisitionRatePercent  }}%)</span>
                 <span>- {{ formatKoreanMoney(acquisitionTax) }}</span>
               </div>
+              <button
+                v-if="taxSteps.length"
+                type="button"
+                class="calc-toggle"
+                :aria-expanded="openTax"
+                @click="openTax = !openTax"
+              >
+                {{ openTax ? '계산식 접기' : '계산식 보기' }}
+              </button>
+              <div v-if="openTax && taxSteps.length" class="calc-body">
+                <p v-for="(line, i) in taxSteps" :key="i" class="calc-line">{{ line }}</p>
+                <p class="calc-note">
+                  농어촌특별세는 전용면적 85㎡(약 25.7평)를 초과하는 주택을 살 때
+                  취득세에 추가로 붙는 세금이에요.
+                </p>
+              </div>
               <div class="summary-row small">
                 <span>중개보수({{ brokerageRatePercent }}%)</span>
                 <span>- {{ formatKoreanMoney(brokerFee) }}</span>
@@ -49,7 +65,7 @@
 </template>
 
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useSurveyStore } from '@/stores/survey';
 import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost';
 
@@ -72,7 +88,10 @@ const afterMortgageAmount = computed(() => {
   return survey.afterMortgage || 0;
 });
 const afterMortgageManwon = computed(() => Math.round(afterMortgageAmount.value / 10000));
-const reserveManwon = computed(() => Math.round(((survey.latestCompletedReserveAmount ?? survey.reserveAmount) || 0) / 10000));
+// 목표 금액은 조건 수정(페르소나·목표금액·지역)에서 다시 입력할 수 있다. 그때 갱신되는 건
+// reserveAmount 쪽이고, latestCompletedReserveAmount 는 설문을 불러올 때만 채워져서
+// 옛날 값으로 남는다. 최신값을 먼저 본다. 설문을 불러온 직후에는 두 값이 같다.
+const reserveManwon = computed(() => Math.round(((survey.reserveAmount ?? survey.latestCompletedReserveAmount) || 0) / 10000));
 
 // 1. 매수 비용 — 취득세·중개보수는 서버(house/cost)가 계산한다.
 // 전용면적(size, ㎡)을 꼭 같이 보내야 한다. 85㎡를 넘으면 농어촌특별세 0.2%가 붙는데,
@@ -102,7 +121,13 @@ const brokerFee = computed(() => Math.round(brokerage.value.total / 10000));
 const totalCost = computed(() => Math.round(summary.value.totalPurchaseAmount / 10000));
 
 // 대출 갚고 남은 돈에서 이 집 사는 데 드는 총비용을 뺀, 실제로 손에 남는 돈.
-const remainingManwon = computed(() => afterMortgageManwon.value - totalCost.value);
+// 만원으로 반올림한 값끼리 빼면 안 된다. 반올림이 두 번 겹쳐 관심매물 비교 화면과
+// 1만원까지 어긋난다. 원 단위로 뺀 다음 마지막에 한 번만 반올림한다.
+// 서버 remainingAfterPurchase 는 음수를 0으로 자르므로 여기서 쓰지 않는다.
+// 이 패널은 목표 대비 "부족"을 보여줘야 해서 음수가 필요하다.
+const remainingManwon = computed(() =>
+  Math.round((afterMortgageAmount.value - summary.value.totalPurchaseAmount) / 10000),
+);
 // 남는 돈이 설문에서 정한 유보금(목표) 대비 얼마나 여유/부족한지.
 const diffManwon = computed(() => remainingManwon.value - reserveManwon.value);
 
@@ -115,6 +140,11 @@ const acquisitionRatePercent = computed(() => {
 });
 
 const brokerageRatePercent = computed(() => (brokerage.value.rate * 100).toFixed(1));
+
+// 취득세 계산식 — 서버(house/cost)가 문장으로 내려준다.
+// 설문 화면의 양도세 계산식과 같이, 화면은 받은 문장을 그대로 찍기만 한다.
+const openTax = ref(false);
+const taxSteps = computed(() => purchaseCost.value.steps || []);
 
 // 3. 유틸 함수
 function formatKoreanMoney(manwon) {
@@ -180,6 +210,59 @@ function formatKoreanMoney(manwon) {
   font-size: 12px;
   color: #ccc;
   margin: 0 0 4px;
+}
+
+/* 취득세 계산식 토글 — 어두운 카드 위라 밝은 글씨를 쓴다. */
+.calc-toggle {
+  background: none;
+  border: none;
+  padding: 6px 0 2px;
+  color: #f5c518;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.calc-body {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 8px;
+  padding: 14px 14px 12px;
+  margin-top: 8px;
+}
+
+.calc-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.75;
+  color: #ddd;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 한 줄이 길어 두 줄로 넘어가므로, 항목 사이를 넉넉히 띄워야 어디까지가
+   한 항목인지 구분된다. */
+.calc-line + .calc-line {
+  margin-top: 10px;
+}
+
+/* 마지막 줄이 합계다. 양도세 계산식처럼 구분선을 두고 강조한다. */
+.calc-line:last-of-type {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+  color: #fff;
+}
+
+.calc-note {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  line-height: 1.6;
+  color: #bbb;
+  word-break: keep-all;
 }
 
 .result-box {
