@@ -90,7 +90,7 @@ function stageOf(progress) {
     reached,
     total: PAST_STAGES.length,
     label: PAST_STAGES[reached - 1],
-    detail: stageDetail(progress),
+    detail: stageDetail(progress, reached),
   }
 }
 
@@ -125,7 +125,11 @@ function nextStepOf(progress) {
   return SERVICE_FLOW[index]
 }
 
-function stageDetail(progress) {
+/**
+ * 단계 근거. 뒤 단계를 지나왔는데 앞 단계 숫자가 없으면 "지나오셨어요" 로 적는다.
+ * 숫자가 없다고 빼 버리면 "보고서 받음" 만 남아 앞뒤가 안 맞아 보인다.
+ */
+function stageDetail(progress, reached) {
   const parts = []
   if (progress.recommendedCount) parts.push(`추천 ${progress.recommendedCount}곳`)
   if (progress.favoriteCount) {
@@ -137,6 +141,7 @@ function stageDetail(progress) {
   }
   if (progress.financeCount) parts.push(`금융상품 ${progress.financeCount}개`)
   if (progress.allocatedCount) parts.push(`${progress.allocatedCount}개 배분함`)
+  else if (reached >= 5) parts.push('배분 지나옴')
   if (progress.reportIssued) parts.push('보고서 받음')
   return parts.join(' · ')
 }
@@ -170,16 +175,25 @@ const allocatedCount = computed(
  * <p>결과 보기는 보고서를 받아 갈 때 서버가 이력을 남긴다(REPORT_ISSUED).
  * 보고서 파일은 서버에 두지 않아 그 기록이 유일한 근거다.
  */
+/**
+ * 지금 몇 단계까지 왔는지. 서버가 매기는 규칙과 같다.
+ * 뒤 단계에 자취가 있으면 앞 단계는 지나온 것이다 — 보고서를 받았는데
+ * 금융상품 관리가 미완료로 남는 앞뒤 안 맞는 표시를 막는다.
+ */
+const reachedIndex = computed(() => {
+  if (reportIssued.value) return 5
+  if (allocatedCount.value > 0) return 4
+  if (products.value.length > 0) return 3
+  if (pickedCount.value > 0) return 2
+  return current.value ? 1 : 0
+})
+
 const flow = computed(() => {
-  const done = {
-    survey: Boolean(current.value),
-    recommend: Boolean(current.value),
-    favorite: pickedCount.value > 0,
-    'finance-recommend': products.value.length > 0,
-    'finance-manage': allocatedCount.value > 0,
-    result: reportIssued.value,
-  }
-  const readyForReport = done['finance-manage'] && !done.result
+  const reached = reachedIndex.value
+  const done = Object.fromEntries(
+    SERVICE_FLOW.map((step, index) => [step.key, index <= reached]),
+  )
+  const readyForReport = reached >= 4 && !done.result
 
   const note = {
     survey: current.value?.date ?? '',
@@ -190,7 +204,11 @@ const flow = computed(() => {
         : `${favorites.value.length}곳 담음`
       : '',
     'finance-recommend': products.value.length ? `${products.value.length}개 담음` : '',
-    'finance-manage': allocatedCount.value ? `${allocatedCount.value}개 배분함` : '',
+    'finance-manage': allocatedCount.value
+      ? `${allocatedCount.value}개 배분함`
+      : done['finance-manage']
+        ? '지나오셨어요'
+        : '',
     result: done.result ? '받아 가셨어요' : readyForReport ? '이제 보실 수 있어요' : '',
   }
 
