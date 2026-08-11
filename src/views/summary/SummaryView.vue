@@ -485,54 +485,54 @@ async function reason(error) {
 .summary-shell {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 56px 32px 80px;
+  padding: 40px 32px 64px;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
   color: var(--text-dark);
-  font-size: 19px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
 .done-icon {
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 20px;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
   border-radius: 50%;
   background: var(--kb-yellow);
-  color: #fff;
+  color: #3a3326;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40px;
+  font-size: 32px;
   font-weight: 800;
 }
 
 .done-title {
   text-align: center;
-  font-size: 36px;
+  font-size: 26px;
   font-weight: 800;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
 }
 
 .done-sub {
   text-align: center;
-  font-size: 21px;
+  font-size: 16px;
   color: var(--text-muted);
   margin: 0 0 6px;
 }
 
 .done-hint {
   text-align: center;
-  font-size: 17px;
+  font-size: 14px;
   color: var(--text-muted);
   max-width: 760px;
-  margin: 0 auto 40px;
+  margin: 0 auto 32px;
 }
 
 /* 본문 2단: 왼쪽 결과 카드, 오른쪽 단계·액션 사이드바 */
 .summary-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 28px;
+  gap: 24px;
   align-items: start;
 }
 
@@ -551,60 +551,60 @@ async function reason(error) {
 .summary-side {
   background: #fff;
   border: 1px solid #e5e3dd;
-  border-radius: 20px;
-  padding: 36px 40px 40px;
+  border-radius: 16px;
+  padding: 24px 28px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   margin-bottom: 20px;
 }
 
 .summary-side {
-  padding: 36px 28px 32px;
+  padding: 24px;
 }
 
 .card-heading {
-  font-size: 27px;
+  font-size: 22px;
   font-weight: 800;
-  margin: 0 0 28px;
+  margin: 0 0 20px;
 }
 
 /* 파트 덩어리. 스크롤해도 어디서 시작하고 끝나는지 보이게 감싼다 */
 .part-block {
   background: #faf9f7;
   border: 1px solid #eae7e0;
-  border-radius: 16px;
-  padding: 24px 26px 26px;
+  border-radius: 12px;
+  padding: 20px 22px;
 }
 
 /* 부동산 / 금융 두 파트의 제목. 같은 위계로 세운다 */
 .part-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 24px;
+  gap: 10px;
+  font-size: 20px;
   font-weight: 800;
   color: var(--text-dark);
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 
 /* 파트가 둘뿐이라는 걸 숫자로 못 박는다 */
 .part-num {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--kb-yellow);
   color: #3a3326;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
 }
 
 /* 파트 1의 순 여유자금이 파트 2의 투자 가능 금액으로 넘어간다 */
 .part-link {
   margin: 0;
-  padding: 14px 0;
+  padding: 12px 0;
   text-align: center;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--kb-yellow-deep);
 }
@@ -618,7 +618,7 @@ async function reason(error) {
 }
 
 .row-label {
-  font-size: 19px;
+  font-size: 15px;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -629,66 +629,66 @@ async function reason(error) {
 
 .row-value-group strong {
   display: block;
-  font-size: 22px;
+  font-size: 16px;
 }
 
 .row-sub {
-  font-size: 16px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 /* 0원인 항목의 사유(비과세 등). 숨기면 계산이 빠진 것처럼 보인다 */
 .cost-note {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #eef2f7;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f0ede6;
   color: var(--text-muted);
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .cost-zero {
-  font-size: 21px;
+  font-size: 15px;
   color: var(--text-muted);
 }
 
 /* 아직 채워지지 않은 값 — 숫자 자리에 안내 문구가 들어간다 */
 .row-empty {
-  font-size: 17px !important;
+  font-size: 14px !important;
   font-weight: 500;
   color: var(--text-muted);
 }
 
 .load-error {
-  margin: 0 0 18px;
-  padding: 14px 18px;
-  border-radius: 10px;
-  background: #fdeceb;
-  color: #a3352c;
-  font-size: 17px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #faebe8;
+  color: #9d3830;
+  font-size: 14px;
 }
 
 .negative {
-  color: var(--jh-danger, #c8372a);
+  color: var(--jh-danger, #d1483b);
 }
 
 .highlight-value {
-  font-size: 30px;
+  font-size: 24px;
   color: var(--kb-yellow-deep);
 }
 
 .divider {
   border: none;
-  border-top: 1px solid #e7e9ec;
-  margin: 24px 0;
+  border-top: 1px solid #ebe7df;
+  margin: 20px 0;
 }
 
 .cost-row {
-  padding: 8px 0;
+  padding: 6px 0;
 }
 
 .cost-row .row-label {
-  font-size: 18px;
+  font-size: 14px;
 }
 
 /* ── 순 여유자금 / 투자 가능 금액 박스 ── */
@@ -699,26 +699,26 @@ async function reason(error) {
   gap: 16px;
   background: var(--kb-yellow-soft);
   border: 2px solid var(--card-selected-border);
-  border-radius: 14px;
-  padding: 20px 24px;
+  border-radius: 12px;
+  padding: 16px 20px;
   margin-top: 16px;
   font-weight: 700;
-  font-size: 21px;
+  font-size: 16px;
 }
 
 .net-fund-box strong {
-  font-size: 28px;
+  font-size: 22px;
 }
 
 /* ── 상세 토글: 근거 링크라 결과 박스보다 가볍게. 클릭 영역은 padding으로 확보 ── */
 .detail-toggle {
   display: block;
   margin-top: 6px;
-  padding: 12px 4px;
+  padding: 10px 4px;
   background: none;
   border: none;
   color: var(--text-muted);
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   text-align: left;
@@ -732,8 +732,8 @@ async function reason(error) {
 
 .detail-section {
   margin-top: 12px;
-  padding: 20px 24px;
-  background: #f7f8fa;
+  padding: 16px 20px;
+  background: #f5f4ef;
   border-radius: 12px;
 }
 
@@ -767,8 +767,8 @@ async function reason(error) {
   margin-bottom: 14px;
 }
 /* 금융 파트의 하위 항목이라 파트 제목보다 한 단계 낮춘다 */
-.pf-meta-label { font-size: 19px; font-weight: 800; color: var(--text-muted); }
-.pf-meta-monthly { font-size: 17px; color: var(--text-muted); }
+.pf-meta-label { font-size: 16px; font-weight: 800; color: var(--text-muted); }
+.pf-meta-monthly { font-size: 14px; color: var(--text-muted); }
 .pf-meta-monthly b { color: var(--text-dark); font-weight: 800; }
 
 /* 배분 비율 바 */
@@ -789,7 +789,7 @@ async function reason(error) {
   justify-content: space-between;
   align-items: baseline;
   gap: 20px;
-  padding: 12px 18px;
+  padding: 12px 16px;
   background: #fff;
   border-radius: 10px;
   border: 1px solid #e7e4dd;
@@ -802,22 +802,22 @@ async function reason(error) {
   flex-shrink: 0;
   align-self: center;
 }
-.pf-item-name { font-size: 19px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pf-item-tag { font-size: 16px; color: var(--text-muted); white-space: nowrap; }
+.pf-item-name { font-size: 15px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-item-tag { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
 
 .pf-item-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; flex-shrink: 0; }
-.pf-item-amount { font-size: 20px; font-weight: 800; color: var(--text-dark); }
-.pf-item-pct { font-size: 17px; font-weight: 800; color: var(--kb-yellow-deep); }
+.pf-item-amount { font-size: 16px; font-weight: 800; color: var(--text-dark); }
+.pf-item-pct { font-size: 14px; font-weight: 800; color: var(--kb-yellow-deep); }
 
 /* 파트 2의 결과 박스. 파트 1의 net-fund-box 자리와 같은 위치·무게 */
 .result-line {
   margin: 16px 0 0;
-  padding: 20px 24px;
+  padding: 16px 20px;
   background: var(--kb-yellow-soft);
   border: 2px solid var(--card-selected-border);
-  border-radius: 14px;
+  border-radius: 12px;
   text-align: center;
-  font-size: 21px;
+  font-size: 16px;
   color: var(--text-dark);
 }
 
@@ -836,8 +836,8 @@ async function reason(error) {
 /* ── 면책 ── */
 .disclaimer-text {
   margin: 0 0 8px;
-  font-size: 16px;
-  line-height: 1.7;
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--text-muted);
 }
 
@@ -847,33 +847,33 @@ async function reason(error) {
 
 /* ── 완료 단계 ── */
 .steps-heading {
-  font-size: 23px;
+  font-size: 18px;
   font-weight: 800;
   margin: 0 0 6px;
 }
 
 .steps-sub {
-  font-size: 17px;
+  font-size: 14px;
   color: var(--text-muted);
-  margin: 0 0 18px;
+  margin: 0 0 16px;
 }
 
 /* 사이드바 폭에서는 한 줄에 하나. 글자가 커도 줄바꿈되지 않는다 */
 .steps-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
 .step-chip {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 16px 18px;
   border: 2px solid var(--card-border);
-  border-radius: 14px;
+  border-radius: 12px;
   background: #fff;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-dark);
   cursor: pointer;
@@ -892,13 +892,13 @@ a.step-chip {
 
 .step-check {
   color: var(--kb-yellow-deep);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 800;
 }
 
 .step-arrow {
   margin-left: auto;
-  font-size: 24px;
+  font-size: 18px;
   color: var(--text-muted);
 }
 
@@ -906,7 +906,7 @@ a.step-chip {
 .action-cards {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* 아이콘은 왼쪽에 크게, 제목·설명은 오른쪽에 두 줄로 */
@@ -914,11 +914,11 @@ a.step-chip {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  column-gap: 16px;
-  padding: 20px 22px;
+  column-gap: 14px;
+  padding: 16px 18px;
   background: #f9f8f5;
   border: 2px solid var(--card-border);
-  border-radius: 16px;
+  border-radius: 12px;
   cursor: pointer;
   text-align: left;
 }
@@ -929,16 +929,16 @@ a.step-chip {
 }
 
 .action-icon {
-  font-size: 34px;
+  font-size: 24px;
   grid-row: 1 / span 2;
 }
 
 .action-card strong {
-  font-size: 20px;
+  font-size: 16px;
 }
 
 .action-sub {
-  font-size: 16px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
