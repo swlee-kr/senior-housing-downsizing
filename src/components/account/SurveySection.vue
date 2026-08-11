@@ -76,9 +76,9 @@ const surveys = computed(() => {
 
 /**
  * 설문 하나가 어디까지 갔는지. 서버가 센 자취를 단계 이름으로 바꾼다.
- * 마지막 단계(요약 보고서)는 남는 자취가 없어 여기서 가릴 수 없다.
+ * 마지막 단계(결과 보기)는 남는 자취가 없어 여기서 가릴 수 없다.
  */
-const PAST_STAGES = ['설문조사', '매물 추천', '매물 선택', '금융상품']
+const PAST_STAGES = SERVICE_FLOW.slice(0, -1).map((step) => step.label)
 
 function stageOf(progress) {
   if (!progress) return null
@@ -133,6 +133,7 @@ function stageDetail(progress) {
     )
   }
   if (progress.financeCount) parts.push(`금융상품 ${progress.financeCount}개`)
+  if (progress.allocatedCount) parts.push(`${progress.allocatedCount}개 배분함`)
   return parts.join(' · ')
 }
 
@@ -144,13 +145,18 @@ const pickedCount = computed(
   () => favorites.value.filter((item) => item.selected === 'Y' || item.selected === true).length,
 )
 
+/** 만기 사다리에서 금액을 채운 상품. 금융상품 관리를 마쳤는지 가리는 자취다. */
+const allocatedCount = computed(
+  () => products.value.filter((item) => item.amount != null || item.percent != null).length,
+)
+
 /**
  * 각 단계를 마쳤는지는 짐작하지 않고 남아 있는 자취로 판단한다.
  *
  * <p>매물 추천만은 따로 볼 자취가 없다 — 설문을 마치면 그때 추천이 만들어지므로
  * 설문 완료를 곧 추천 완료로 본다.
  *
- * <p>요약 보고서는 만들고 버리는 방식이라 본 적이 있는지 알 방법이 없다.
+ * <p>결과 보기(보고서)는 만들고 버리는 방식이라 본 적이 있는지 알 방법이 없다.
  * 앞 단계가 다 됐다고 완료로 치면, 열어 보지도 않은 보고서에 체크가 찍힌다.
  * 볼 수 있다고만 알리고 완료로는 세지 않는다.
  */
@@ -159,10 +165,11 @@ const flow = computed(() => {
     survey: Boolean(current.value),
     recommend: Boolean(current.value),
     favorite: pickedCount.value > 0,
-    finance: products.value.length > 0,
+    'finance-recommend': products.value.length > 0,
+    'finance-manage': allocatedCount.value > 0,
     result: false,
   }
-  const readyForReport = done.favorite && done.finance
+  const readyForReport = done['finance-manage']
 
   const note = {
     survey: current.value?.date ?? '',
@@ -170,7 +177,8 @@ const flow = computed(() => {
     favorite: favorites.value.length
       ? `${favorites.value.length}곳 담음${pickedCount.value ? ` · ${pickedCount.value}곳 선택` : ''}`
       : '',
-    finance: products.value.length ? `${products.value.length}개 담음` : '',
+    'finance-recommend': products.value.length ? `${products.value.length}개 담음` : '',
+    'finance-manage': allocatedCount.value ? `${allocatedCount.value}개 배분함` : '',
     result: readyForReport ? '이제 보실 수 있어요' : '',
   }
 
@@ -276,7 +284,7 @@ onMounted(async () => {
           class="fill-btn wide"
           @click="router.push(nextStep.to)"
         >
-          {{ nextStep.key === 'result' ? '요약 보고서 보기' : `${nextStep.label}부터 이어서 하기` }} →
+          {{ nextStep.key === 'result' ? `${nextStep.label} →` : `${nextStep.label}부터 이어서 하기 →` }}
         </button>
 
       </div>
