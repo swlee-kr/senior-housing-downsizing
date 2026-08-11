@@ -73,6 +73,16 @@ function emptyAnswers() {
   };
 }
 
+/**
+ * 다시 계산한 결과가 저장된 금액과 같을 때만 계산식을 쓴다.
+ * 프론트 계산기(housingTax.js)와 서버 계산기(HousingTaxCalculator.java)는
+ * 같은 식을 각자 들고 있어서, 한쪽만 고쳐지면 어긋날 수 있다.
+ * 어긋난 계산식은 없느니만 못하므로 그때는 보여주지 않는다.
+ */
+function restoredSteps(computed, savedAmount) {
+  return computed?.amount === savedAmount ? (computed.steps ?? []) : [];
+}
+
 function applySavedSurveyState(store, payload) {
   const savedSurvey = payload?.survey;
   if (!savedSurvey) return false;
@@ -96,8 +106,10 @@ function applySavedSurveyState(store, payload) {
     ? (savedSurvey.mortgageBalanceAmount ?? 0)
     : 0;
   store.latestCompletedReserveAmount = savedSurvey.reserveAmountUsed ?? savedSurvey.reserveCustomAmount ?? null;
-  // 계산 API 응답과 같은 모양으로 맞춘다. steps 를 빼면 3단계 화면이
-  // tax.steps.length 에서 터진다. 저장된 값에는 계산식이 없으므로 빈 배열이다.
+  // 계산 API 응답과 같은 모양으로 맞춘다.
+  // 서버는 금액만 저장하고 계산식은 남기지 않는다. 그래서 저장된 답변으로
+  // 계산식을 다시 만들어 붙인다. 안 붙이면 조건 바꾸기나 설문 탭으로 들어왔을 때
+  // 세금 화면에 금액만 뜨고 "어떻게 나온 값인지"가 통째로 사라진다.
   store.calculation = savedSurvey.maxPurchaseBudgetAmount == null
     ? null
     : {
@@ -105,9 +117,24 @@ function applySavedSurveyState(store, payload) {
         capitalGainsTax: {
           amount: savedSurvey.capitalGainsTaxAmount ?? 0,
           exempt: (savedSurvey.capitalGainsTaxAmount ?? 0) === 0,
-          steps: [],
+          steps: restoredSteps(
+            calculateCapitalGainsTax({
+              purchasePrice: store.purchasePrice,
+              salePrice: store.expectedSalePrice,
+              holdingYears: store.holdingYears,
+              residenceYears: store.residenceYears,
+              isRegulatedArea: store.isRegulatedArea,
+            }),
+            savedSurvey.capitalGainsTaxAmount ?? 0,
+          ),
         },
-        brokerageFee: { amount: savedSurvey.brokerageFeeAmount ?? 0, steps: [] },
+        brokerageFee: {
+          amount: savedSurvey.brokerageFeeAmount ?? 0,
+          steps: restoredSteps(
+            calculateBrokerageFee(store.expectedSalePrice),
+            savedSurvey.brokerageFeeAmount ?? 0,
+          ),
+        },
         netProceeds: savedSurvey.netProceedsAmount ?? 0,
       };
   store.desiredRegions = (payload?.desiredRegions || []).map((region) => ({
