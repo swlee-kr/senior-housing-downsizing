@@ -79,14 +79,13 @@ const surveys = computed(() => {
  * 설문 하나가 어디까지 갔는지. 서버가 센 자취를 단계 이름으로 바꾼다.
  *
  * <p>눈금은 진행 중인 설문과 같은 여섯 칸이다. 다섯만 그리면 같은 화면에서
- * 두 카드의 기준이 달라 헷갈린다. 다만 마지막 칸(결과 보기)은 남는 자취가
- * 없어 채워지는 일이 없다.
+ * 두 카드의 기준이 달라 헷갈린다.
  */
 const PAST_STAGES = SERVICE_FLOW.map((step) => step.label)
 
 function stageOf(progress) {
   if (!progress) return null
-  const reached = Math.min(progress.stage ?? 1, SERVICE_FLOW.length - 1)
+  const reached = Math.min(progress.stage ?? 1, SERVICE_FLOW.length)
   return {
     reached,
     total: PAST_STAGES.length,
@@ -138,8 +137,12 @@ function stageDetail(progress) {
   }
   if (progress.financeCount) parts.push(`금융상품 ${progress.financeCount}개`)
   if (progress.allocatedCount) parts.push(`${progress.allocatedCount}개 배분함`)
+  if (progress.reportIssued) parts.push('보고서 받음')
   return parts.join(' · ')
 }
+
+/** 이번 설문에서 보고서를 받아 갔는지. 서버 이력이 유일한 근거다. */
+const reportIssued = computed(() => Boolean(current.value?.progress?.reportIssued))
 
 /** 가장 최근 설문이 지금 진행 중인 여정이다. */
 const current = computed(() => surveys.value[0] ?? null)
@@ -164,9 +167,8 @@ const allocatedCount = computed(
  * <p>매물 추천만은 따로 볼 자취가 없다 — 설문을 마치면 그때 추천이 만들어지므로
  * 설문 완료를 곧 추천 완료로 본다.
  *
- * <p>결과 보기(보고서)는 만들고 버리는 방식이라 본 적이 있는지 알 방법이 없다.
- * 앞 단계가 다 됐다고 완료로 치면, 열어 보지도 않은 보고서에 체크가 찍힌다.
- * 볼 수 있다고만 알리고 완료로는 세지 않는다.
+ * <p>결과 보기는 보고서를 받아 갈 때 서버가 이력을 남긴다(REPORT_ISSUED).
+ * 보고서 파일은 서버에 두지 않아 그 기록이 유일한 근거다.
  */
 const flow = computed(() => {
   const done = {
@@ -175,9 +177,9 @@ const flow = computed(() => {
     favorite: pickedCount.value > 0,
     'finance-recommend': products.value.length > 0,
     'finance-manage': allocatedCount.value > 0,
-    result: false,
+    result: reportIssued.value,
   }
-  const readyForReport = done['finance-manage']
+  const readyForReport = done['finance-manage'] && !done.result
 
   const note = {
     survey: current.value?.date ?? '',
@@ -189,7 +191,7 @@ const flow = computed(() => {
       : '',
     'finance-recommend': products.value.length ? `${products.value.length}개 담음` : '',
     'finance-manage': allocatedCount.value ? `${allocatedCount.value}개 배분함` : '',
-    result: readyForReport ? '이제 보실 수 있어요' : '',
+    result: done.result ? '받아 가셨어요' : readyForReport ? '이제 보실 수 있어요' : '',
   }
 
   return SERVICE_FLOW.map((step) => ({ ...step, done: done[step.key], note: note[step.key] }))
