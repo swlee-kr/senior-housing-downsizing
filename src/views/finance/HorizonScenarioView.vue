@@ -388,13 +388,13 @@ async function handleContinue() {
 
 .pick-step {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--kb-yellow);
   color: var(--btn-text);
   font-weight: 800;
-  font-size: 13px;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -434,23 +434,23 @@ async function handleContinue() {
 
 .pick-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--kb-yellow-deep);
   background: var(--kb-yellow-soft);
   border: 1px solid var(--kb-yellow);
   border-radius: 10px;
-  padding: 1px 8px;
+  padding: 2px 8px;
   margin-bottom: 4px;
 }
 
 .pick-name {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 .pick-period {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
@@ -458,7 +458,7 @@ async function handleContinue() {
 
 .pick-meta {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
   margin-top: 2px;
 }
 
@@ -470,13 +470,13 @@ async function handleContinue() {
 .pick-invest {
   font-weight: 800;
   color: var(--kb-yellow-deep);
-  font-size: 19px;
+  font-size: 22px;
   white-space: nowrap;
 }
 
 .pick-pct {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   margin-top: 2px;
 }
@@ -494,7 +494,7 @@ async function handleContinue() {
 .input-wrap input {
   border: none;
   outline: none;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   text-align: right;
   width: 100%;
@@ -504,11 +504,11 @@ async function handleContinue() {
 .input-wrap em {
   font-style: normal;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .tl-sub {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--text-muted);
   margin: 0 0 14px;
 }
@@ -518,14 +518,14 @@ async function handleContinue() {
 }
 
 .tl-sub-note {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
 /* 타임라인 */
 .tl-title {
   font-weight: 800;
-  font-size: 19px;
+  font-size: 22px;
   margin: 2px 0 10px;
 }
 
@@ -549,7 +549,7 @@ async function handleContinue() {
 }
 
 .gantt-name-main {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   overflow: hidden;
   white-space: nowrap;
@@ -557,7 +557,7 @@ async function handleContinue() {
 }
 
 .gantt-name-sub {
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -607,7 +607,7 @@ async function handleContinue() {
 .gantt-tick {
   position: absolute;
   top: 7px;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -635,7 +635,7 @@ async function handleContinue() {
 
 /* 테이블 */
 .tl-basis {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-muted);
   margin: 40px 0 2px;
 }
@@ -649,18 +649,18 @@ async function handleContinue() {
 }
 
 .tl-table th {
-  padding: 8px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--card-border);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-muted);
   text-align: left;
 }
 
 .tl-table td {
-  padding: 10px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--card-border);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .tl-table th:not(:first-child),
@@ -673,7 +673,7 @@ async function handleContinue() {
 /* 위치가 바뀌어도 스타일이 따라오도록 nth-child 대신 클래스로 지정 */
 /* 결론 칸: 금액만 진하게, 개월수·화살표는 보조 정보로 눌러둔다 */
 .tl-need {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--text-dark);
 }
 
@@ -681,7 +681,7 @@ async function handleContinue() {
 
 .tl-need-sub {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 400;
 }
 
@@ -696,10 +696,10 @@ async function handleContinue() {
   color: var(--text-muted);
 }
 
-.tl-arrow-mark { font-size: 13px; }
+.tl-arrow-mark { font-size: 15px; }
 
 .tl-arrow-when {
-  font-size: 12.5px;
+  font-size: 14px;
   margin-left: 4px;
 }
 
@@ -720,7 +720,7 @@ async function handleContinue() {
 
 .tl-cell-sub {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 400;
   color: var(--text-muted);
 }
@@ -733,7 +733,7 @@ async function handleContinue() {
 .tl-rate {
   display: inline;
   margin-left: 7px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 
@@ -742,7 +742,7 @@ async function handleContinue() {
   padding: 10px 13px;
   border-radius: 8px;
   background: var(--kb-yellow-soft);
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--text-dark);
 }
 
@@ -753,16 +753,22 @@ async function handleContinue() {
   padding: 10px 13px;
   border-radius: 8px;
   background: #ffe9e0;
-  font-size: 13px;
+  font-size: 15px;
   color: #9b3b3b;
 }
 
+.footnote {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin-top: 16px;
+}
 
 .notice {
   padding: 12px 14px;
   border-radius: 6px;
   background: #eef7ee;
-  font-size: 15px;
+  font-size: 16px;
   margin-bottom: 14px;
 }
 
@@ -779,7 +785,7 @@ async function handleContinue() {
 .btn-nav {
   flex: 1;
   border: none;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
   padding: 14px 0;
   border-radius: 14px;
