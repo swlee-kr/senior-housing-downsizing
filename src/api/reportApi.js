@@ -20,3 +20,14 @@ export async function downloadReportPdf(fileName = '다운사이징_보고서.pd
   link.click()
   URL.revokeObjectURL(url)
 }
+
+/**
+ * 보고서를 소리로 들려줄 요약.
+ *
+ * PDF와 따로 부른다 — 종이만 받으려는 사람이 AI 응답(3~6초)을 기다릴 이유가 없다.
+ * 서버가 요약을 못 만들면 204라서 본문이 비어 온다. 그때는 재생을 시작하지 않는다.
+ */
+export async function fetchReportNarration() {
+  const { data } = await http.get('/api/reports/narration')
+  return data?.summary ?? ''
+}
