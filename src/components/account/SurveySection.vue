@@ -77,13 +77,16 @@ const surveys = computed(() => {
 
 /**
  * 설문 하나가 어디까지 갔는지. 서버가 센 자취를 단계 이름으로 바꾼다.
- * 마지막 단계(결과 보기)는 남는 자취가 없어 여기서 가릴 수 없다.
+ *
+ * <p>눈금은 진행 중인 설문과 같은 여섯 칸이다. 다섯만 그리면 같은 화면에서
+ * 두 카드의 기준이 달라 헷갈린다. 다만 마지막 칸(결과 보기)은 남는 자취가
+ * 없어 채워지는 일이 없다.
  */
-const PAST_STAGES = SERVICE_FLOW.slice(0, -1).map((step) => step.label)
+const PAST_STAGES = SERVICE_FLOW.map((step) => step.label)
 
 function stageOf(progress) {
   if (!progress) return null
-  const reached = Math.min(progress.stage ?? 1, PAST_STAGES.length)
+  const reached = Math.min(progress.stage ?? 1, SERVICE_FLOW.length - 1)
   return {
     reached,
     total: PAST_STAGES.length,
