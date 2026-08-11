@@ -10,30 +10,6 @@ import { http } from '@/api/http'
  * 브라우저가 직접 거는 요청에는 그 헤더가 안 붙어 401 이 난다. axios 로 받아야
  * 인터셉터가 토큰을 붙여 준다.
  */
-/**
- * 내려받지 않고 화면에서 볼 수 있게 PDF 를 그대로 가져온다.
- *
- * 파일과 이름을 함께 돌려준다 — 미리보기에서 "내려받기" 를 누를 때 같은 이름을 써야
- * 화면에서 본 것과 저장된 것이 어긋나지 않는다.
- */
-export async function fetchReportPdf() {
-  const res = await http.get('/api/reports/pdf', { responseType: 'blob' })
-  return {
-    blob: res.data,
-    fileName: fileNameFrom(res.headers?.['content-disposition']) || '홀가분_다운사이징보고서.pdf',
-  }
-}
-
-/** 이미 받아 둔 파일을 저장한다. 같은 것을 두 번 내려받지 않게 한다. */
-export function saveBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
 export async function downloadReportPdf(fallbackName = '홀가분_다운사이징보고서.pdf') {
   const res = await http.get('/api/reports/pdf', { responseType: 'blob' })
 

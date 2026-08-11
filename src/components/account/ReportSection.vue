@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { Download, Info, Search, X } from '@lucide/vue'
+import { Download, Info } from '@lucide/vue'
 import surveyApi from '@/api/survey'
-import { fetchReportPdf, saveBlob } from '@/api/reportApi'
+import { downloadReportPdf } from '@/api/reportApi'
 
 const router = useRouter()
 
@@ -13,49 +13,6 @@ const busy = ref(null)
 const error = ref('')
 
 const hasAny = computed(() => issues.value.length > 0)
-
-/** 미리보기로 띄운 파일. blob 주소는 다 쓰면 반드시 거둬야 메모리에 남지 않는다. */
-const preview = ref(null)
-
-function keyOf(issue) {
-  return issue ? `${issue.surveyId}-${issue.issuedAt}` : 'current'
-}
-
-async function openPreview(issue) {
-  if (busy.value) return
-  busy.value = keyOf(issue)
-  error.value = ''
-  try {
-    if (issue?.surveyId) await surveyApi.findById(issue.surveyId)
-    const { blob, fileName } = await fetchReportPdf()
-    closePreview()
-    preview.value = { url: URL.createObjectURL(blob), blob, fileName }
-    await load()
-  } catch (e) {
-    error.value = messageOf(e)
-  } finally {
-    busy.value = null
-  }
-}
-
-function closePreview() {
-  if (preview.value) {
-    URL.revokeObjectURL(preview.value.url)
-    preview.value = null
-  }
-}
-
-function savePreview() {
-  if (preview.value) saveBlob(preview.value.blob, preview.value.fileName)
-}
-
-function messageOf(e) {
-  return e.response?.status === 404
-    ? '아직 만들 수 있는 보고서가 없어요. 설문과 금융상품 선택을 먼저 마쳐주세요.'
-    : '보고서를 받지 못했어요. 잠시 후 다시 시도해주세요.'
-}
-
-onBeforeUnmount(closePreview)
 
 function formatDateTime(value) {
   if (!value) return ''
@@ -86,15 +43,34 @@ onMounted(load)
  */
 async function download(issue) {
   if (busy.value) return
-  busy.value = keyOf(issue)
+  busy.value = issue.surveyId + '-' + issue.issuedAt
   error.value = ''
   try {
-    if (issue?.surveyId) await surveyApi.findById(issue.surveyId)
-    const { blob, fileName } = await fetchReportPdf()
-    saveBlob(blob, fileName)
+    if (issue.surveyId) await surveyApi.findById(issue.surveyId)
+    await downloadReportPdf()
     await load()
   } catch (e) {
-    error.value = messageOf(e)
+    error.value =
+      e.response?.status === 404
+        ? '이 설문의 보고서를 만들지 못했어요. 설문이 지워졌을 수 있어요.'
+        : '보고서를 받지 못했어요. 잠시 후 다시 시도해주세요.'
+  } finally {
+    busy.value = null
+  }
+}
+
+async function downloadCurrent() {
+  if (busy.value) return
+  busy.value = 'current'
+  error.value = ''
+  try {
+    await downloadReportPdf()
+    await load()
+  } catch (e) {
+    error.value =
+      e.response?.status === 404
+        ? '아직 만들 수 있는 보고서가 없어요. 설문과 금융상품 선택을 먼저 마쳐주세요.'
+        : '보고서를 받지 못했어요. 잠시 후 다시 시도해주세요.'
   } finally {
     busy.value = null
   }
@@ -108,14 +84,9 @@ async function download(issue) {
         <h2 class="panel-title">내 보고서함</h2>
         <p class="panel-sub">지금까지 받아 가신 보고서예요.</p>
       </div>
-      <span class="head-actions">
-        <button type="button" class="line-btn" :disabled="!!busy" @click="openPreview(null)">
-          <Search :size="16" aria-hidden="true" />{{ busy === 'current' ? '여는 중…' : '지금 보기' }}
-        </button>
-        <button type="button" class="line-btn" :disabled="!!busy" @click="download(null)">
-          <Download :size="16" aria-hidden="true" />받기
-        </button>
-      </span>
+      <button type="button" class="line-btn" :disabled="busy === 'current'" @click="downloadCurrent">
+        <Download :size="16" aria-hidden="true" />{{ busy === 'current' ? '만드는 중…' : '지금 받기' }}
+      </button>
     </div>
 
     <p class="notice">
@@ -153,44 +124,20 @@ async function download(issue) {
           <span class="report-date">{{ formatDateTime(issue.issuedAt) }}</span>
         </span>
 
-        <span class="row-actions">
-          <button
-            type="button"
-            class="icon-btn"
-            :disabled="!!busy"
-            :aria-label="`${issue.regionSummary} 보고서 미리보기`"
-            @click="openPreview(issue)"
-          >
-            <Search :size="18" aria-hidden="true" />
-          </button>
-          <button type="button" class="line-btn" :disabled="!!busy" @click="download(issue)">
-            <Download :size="16" aria-hidden="true" />
-            {{ busy === keyOf(issue) ? '여는 중…' : '다시 받기' }}
-          </button>
-        </span>
+        <button
+          type="button"
+          class="line-btn"
+          :disabled="busy === issue.surveyId + '-' + issue.issuedAt"
+          @click="download(issue)"
+        >
+          <Download :size="16" aria-hidden="true" />
+          {{ busy === issue.surveyId + '-' + issue.issuedAt ? '만드는 중…' : '다시 받기' }}
+        </button>
       </li>
     </ul>
 
     <p v-if="error" class="msg danger" aria-live="polite">{{ error }}</p>
   </section>
-
-  <!-- 내려받지 않고 화면에서 바로 본다. 브라우저가 blob 주소의 PDF 를 직접 그린다. -->
-  <div v-if="preview" class="pv-backdrop" @click.self="closePreview">
-    <div class="pv-card" role="dialog" aria-modal="true" aria-label="보고서 미리보기">
-      <header class="pv-head">
-        <span class="pv-name">{{ preview.fileName }}</span>
-        <span class="pv-actions">
-          <button type="button" class="line-btn" @click="savePreview">
-            <Download :size="16" aria-hidden="true" />내려받기
-          </button>
-          <button type="button" class="icon-btn" aria-label="닫기" @click="closePreview">
-            <X :size="18" aria-hidden="true" />
-          </button>
-        </span>
-      </header>
-      <iframe :src="preview.url" class="pv-frame" title="보고서 미리보기"></iframe>
-    </div>
-  </div>
 </template>
 
 <style scoped>
@@ -288,91 +235,6 @@ async function download(issue) {
   gap: 7px;
 }
 
-.head-actions,
-.row-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 45px;
-  height: 45px;
-  flex-shrink: 0;
-  border: 1px solid #ddd8d0;
-  border-radius: 8px;
-  background: #fff;
-  color: #625c54;
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  border-color: #ffb800;
-  color: #a27617;
-}
-
-.icon-btn:disabled {
-  color: #cdc8c0;
-  cursor: default;
-}
-
-.pv-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(28, 27, 24, 0.55);
-}
-
-.pv-card {
-  display: flex;
-  flex-direction: column;
-  width: min(920px, 100%);
-  height: min(90vh, 1100px);
-  border-radius: 13px;
-  background: #fff;
-  overflow: hidden;
-}
-
-.pv-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid #e9e6df;
-}
-
-.pv-name {
-  min-width: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: #545045;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pv-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* 브라우저 기본 PDF 뷰어가 그린다. 별도 라이브러리를 넣지 않는다. */
-.pv-frame {
-  flex: 1;
-  width: 100%;
-  border: 0;
-  background: #f7f5f0;
-}
-
 .narrow-btn {
   max-width: 320px;
   margin-inline: auto;
@@ -383,21 +245,9 @@ async function download(issue) {
     flex-wrap: wrap;
   }
 
-  .row-actions {
-    width: 100%;
-  }
-
   .report-row .line-btn {
-    flex: 1;
+    width: 100%;
     justify-content: center;
-  }
-
-  .pv-card {
-    height: 92vh;
-  }
-
-  .pv-name {
-    font-size: 13px;
   }
 }
 </style>
