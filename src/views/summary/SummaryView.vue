@@ -164,10 +164,10 @@
 
       <h2 class="steps-heading">보고서 받기</h2>
       <div class="action-cards">
-        <button class="action-card">
-          <span class="action-icon">🔊</span>
-          <strong>보고서 요약 듣기</strong>
-          <span class="action-sub">1분 음성 요약</span>
+        <button class="action-card" @click="toggleNarration">
+          <span class="action-icon">{{ speech === 'speaking' ? '⏹️' : '🔊' }}</span>
+          <strong>{{ NARRATION_LABEL[speech] }}</strong>
+          <span class="action-sub">AI가 보고서를 읽고 1분으로 정리해 들려줘요</span>
         </button>
         <button class="action-card primary" :disabled="isPdfLoading" @click="downloadPdf">
           <span class="action-icon">📄</span>
@@ -179,22 +179,11 @@
     </div>
   </div>
   </div>
-
-  <!-- PDF 캡처 전용 숨김 컴포넌트 -->
-  <PdfReport
-    ref="pdfReportRef"
-    :report="data"
-    :ai-summary="aiSummary"
-    :ai-loading="aiLoading"
-  />
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
-import PdfReport from './PdfReport.vue'
-import { preparePdfCapture } from '@/utils/pdfCapture'
-import { fitCanvasToA4 } from '@/utils/pdfLayout'
-import { generateActionPlan } from '@/utils/openaiSummary'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { downloadReportPdf, fetchReportNarration } from '@/api/reportApi'
 import { getFavoriteProperties } from '@/api/favoriteApi'
 import { PATHS } from '@/router/paths'
 import { useRecommendationStore } from '@/stores/recommendation'
@@ -289,9 +278,15 @@ const COMPLETED_STEPS = [
 const showPropertyDetail = ref(false)
 const showExpenseDetail = ref(false)
 const isPdfLoading = ref(false)
-const pdfReportRef = ref(null)
-const aiSummary = ref(null)
-const aiLoading = ref(false)
+
+const NARRATION_LABEL = {
+  idle: '보고서 요약 듣기',
+  loading: '요약 만드는 중…',
+  speaking: '그만 듣기',
+}
+const speech = ref('idle')
+// 한 번 받은 요약은 들고 있는다. 다시 누를 때마다 AI를 부르면 같은 계획에 돈만 더 쓴다.
+const narration = ref('')
 
 // 포트폴리오 배분: DB에 저장된 관심상품 배분(금액/비율)을 조회해서 구성
 const portfolioItems = ref([])
@@ -320,7 +315,7 @@ function buildFinancePlan() {
     investable: rec.investAmount,
     monthlyNeed: rec.monthlyNeed,
     items: [],
-    // 간트 구간도 서버가 준 걸 그대로 그린다. PdfReport가 다시 계산하지 않는다.
+    // 간트 구간은 화면이 그대로 그린다. 여기서 다시 계산하지 않는다.
     timeline: { fundedMonths: 0, spanMonths: 0, totalInterest: 0, segs: [] },
   }
   portfolioMonthlyNeed.value = rec.monthlyNeed
@@ -399,90 +394,83 @@ function dotColor(item) {
   return periodByCode(item?.periodCode).css
 }
 
-async function downloadPdf() {
-  if (!pdfReportRef.value) return
-  const el = pdfReportRef.value.pdfRoot
-  if (!el) return
+/**
+ * 요약 듣기 / 그만 듣기.
+ *
+ * 읽는 건 브라우저 내장 음성 합성(Web Speech API)이다. 서버는 문장까지만 만든다 —
+ * 음성 파일을 만들어 내려보내면 그만큼 기다려야 하고, 되감기도 못 한다.
+ */
+async function toggleNarration() {
+  if (speech.value === 'speaking') return stopNarration()
+  if (speech.value === 'loading') return
 
-  isPdfLoading.value = true
-  aiLoading.value = true
-  aiSummary.value = null
-  let restoreCaptureStyle = () => {}
+  if (!window.speechSynthesis) {
+    window.alert('이 브라우저는 음성 읽기를 지원하지 않아요. PDF로 받아 보실 수 있어요.')
+    return
+  }
+
+  speech.value = 'loading'
   try {
-    // pr·fp는 ref다. 템플릿과 달리 스크립트에서는 .value로 꺼내야 한다.
-    const property = propertyResult.value
-    const plan = financePlan.value
-
-    // 1단계: 요약 문장을 먼저 만들고, OpenAI에는 그 문장에 대한 전문가 조언만 요청
-    const items = portfolioItems.value.length ? portfolioItems.value : plan.items
-    if (!items.length) {
-      throw new Error('배분된 금융상품이 없어 보고서를 만들 수 없습니다.')
+    if (!narration.value) narration.value = await fetchReportNarration()
+    if (!narration.value) {
+      speech.value = 'idle'
+      window.alert('음성 요약을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+      return
     }
-    const birthYear = authStore.state.user?.birthYear
-    const userAge = birthYear
-      ? Math.floor((new Date().getFullYear() - birthYear) / 10) * 10
-      : 60
-    const itemNames = items.map((i) => i.name).join(', ')
-    const itemAmounts = items.map((i) => formatKRW(i.invest)).join(', ')
-    // 설문은 현재 집 이름을 저장하지 않는다. 비어 있으면 문장이 "살고 계신 을(를)"이 된다.
-    const currentHomeText = property.currentHome.name || '현재 집'
-    const newHomeText = property.newHome.name || '새 집'
-    const dataTemplateText =
-      `현재 살고 계신 ${currentHomeText}을(를) 팔고 관련 세금 및 주택담보 대출을 갚고 나면 ` +
-      `${formatKRW(property.currentHome.estimatedSalePrice)}이 남고, ${newHomeText}으(로) 이사를 가신다면 ` +
-      `${formatKRW(property.netFund)}이 남습니다. 남는 돈을 ${itemNames}에 각각 ${itemAmounts}씩 투자하신다면, ` +
-      `매달 추가로 ${formatKRW(portfolioMonthlyNeed.value)}씩을 ${fundedMonths.value} 동안 사용 가능합니다.`
-
-    const generated = await generateActionPlan({
-      investable: plan.investable,
-      monthlyNeed: portfolioMonthlyNeed.value,
-      fundedMonths: fundedMonths.value,
-      items,
-      propertyResult: property,
-      userAge,
-      profileCode: rec.riskLevel,
-      dataTemplateText,
-    })
-    aiSummary.value = { ...generated, dataTemplateText }
-    aiLoading.value = false
-
-    // 2단계: Vue가 aiSummary를 PdfReport에 반영할 때까지 대기
-    await nextTick()
-    await nextTick()
-
-    // 3단계: 캡처
-    const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
-      import('html2canvas'),
-      import('jspdf'),
-    ])
-
-    restoreCaptureStyle = preparePdfCapture(el)
-    el.style.top = '0'
-    el.style.left = '0'
-    await nextTick()
-    await document.fonts?.ready
-
-    const canvas = await html2canvas(el, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      logging: false,
-    })
-
-    const imgData = canvas.toDataURL('image/png')
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
-    const { x, y, width, height } = fitCanvasToA4(canvas)
-    pdf.addImage(imgData, 'PNG', x, y, width, height)
-    pdf.save('다운사이징_보고서.pdf')
+    speak(narration.value)
   } catch (error) {
-    console.error('PDF generation failed:', error)
-    // 원인을 감추면 "다시 시도"만 반복하게 된다. 실패 사유를 그대로 보여준다.
-    window.alert(`PDF 생성에 실패했습니다.\n\n${error?.message ?? error}`)
+    console.error('음성 요약 실패', error)
+    speech.value = 'idle'
+    window.alert(`음성 요약을 만들지 못했어요.\n\n${error?.response?.data?.message ?? error.message}`)
+  }
+}
+
+function speak(text) {
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'ko-KR'
+  // 기본 속도는 60~70대가 따라가기에 빠르다. 숫자가 섞인 문장이라 더 그렇다.
+  utterance.rate = 0.95
+  utterance.onend = () => (speech.value = 'idle')
+  utterance.onerror = () => (speech.value = 'idle')
+  // 앞서 넣은 게 남아 있으면 새 문장이 뒤에 붙어 두 번 읽힌다.
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(utterance)
+  speech.value = 'speaking'
+}
+
+/** speechSynthesis 는 화면이 아니라 브라우저에 붙어 있다. 안 끄면 다른 화면에서도 계속 말한다. */
+function stopNarration() {
+  window.speechSynthesis?.cancel()
+  speech.value = 'idle'
+}
+
+onUnmounted(stopNarration)
+
+async function downloadPdf() {
+  isPdfLoading.value = true
+  try {
+    // 서버가 설문·관심매물·관심상품을 읽어 만든다. 보낼 값이 없다.
+    await downloadReportPdf()
+  } catch (error) {
+    console.error('PDF 다운로드 실패', error)
+    // 원인을 감추면 "다시 시도"만 반복하게 된다. 서버가 보낸 사유를 그대로 보여준다.
+    window.alert(`보고서를 만들지 못했습니다.\n\n${await reason(error)}`)
   } finally {
-    aiLoading.value = false
-    restoreCaptureStyle()
     isPdfLoading.value = false
   }
+}
+
+/** 실패 응답은 blob 으로 온다(responseType: 'blob'). 사람이 읽을 사유를 꺼낸다. */
+async function reason(error) {
+  const data = error?.response?.data
+  if (data instanceof Blob) {
+    try {
+      return JSON.parse(await data.text()).message
+    } catch {
+      return '잠시 후 다시 시도해 주세요.'
+    }
+  }
+  return data?.message ?? error?.message ?? '잠시 후 다시 시도해 주세요.'
 }
 </script>
 

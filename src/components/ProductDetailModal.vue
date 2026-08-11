@@ -111,6 +111,10 @@ const categoryLabel = computed(() => {
               <span class="info-label">가입자격/대상</span>
               <span class="info-value">{{ detail.joinMember || '실명 개인' }}</span>
             </div>
+            <div class="info-item">
+              <span class="info-label">최신 정보 확인일</span>
+              <span class="info-value">{{ formatDate(detail.syncedAt || props.product?.syncedAt) }}</span>
+            </div>
           </div>
         </section>
 
@@ -181,6 +185,7 @@ const categoryLabel = computed(() => {
 
         <!-- 안내문 -->
         <section class="detail-section notice">
+          <p style="margin-bottom: 4px; font-weight: 600; color: #4b5563;">💡 {{ formatDate(detail.syncedAt || props.product?.syncedAt) }} 기준 금융감독원 및 공공데이터 수집 정보입니다.</p>
           <p>금융상품 가입 전 반드시 상품설명서와 약관을 확인하시기 바랍니다.</p>
         </section>
       </div>
