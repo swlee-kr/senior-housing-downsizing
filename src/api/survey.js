@@ -19,6 +19,11 @@ export default {
     return http.get("/api/survey/histories").then((res) => res.data);
   },
 
+  /** 지난 설문 하나. 남의 것이거나 없으면 404. */
+  findById(surveyId) {
+    return http.get(`/api/survey/detail/${surveyId}`).then((res) => res.data);
+  },
+
   /** 가장 최근 완료 설문. 완료한 설문이 없으면 404. */
   findLatest(userId) {
     return http.get(`/api/survey/${userId}`).then((res) => res.data);
