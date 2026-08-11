@@ -17,7 +17,7 @@ async function download() {
   downloading.value = true
   error.value = ''
   try {
-    await downloadReportPdf('작은둥지_금융상품_추천보고서.pdf')
+    await downloadReportPdf()
   } catch (e) {
     error.value = e.response?.status === 404
       ? '아직 만들 수 있는 보고서가 없어요. 설문과 금융상품 선택을 먼저 마쳐주세요.'

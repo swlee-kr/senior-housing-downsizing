@@ -10,15 +10,32 @@ import { http } from '@/api/http'
  * 브라우저가 직접 거는 요청에는 그 헤더가 안 붙어 401 이 난다. axios 로 받아야
  * 인터셉터가 토큰을 붙여 준다.
  */
-export async function downloadReportPdf(fileName = '다운사이징_보고서.pdf') {
-  const { data } = await http.get('/api/reports/pdf', { responseType: 'blob' })
+export async function downloadReportPdf(fallbackName = '홀가분_다운사이징보고서.pdf') {
+  const res = await http.get('/api/reports/pdf', { responseType: 'blob' })
 
-  const url = URL.createObjectURL(data)
+  // link.download 이 서버 헤더를 덮어쓴다. 이름을 두 곳에서 정하면 어긋나므로
+  // 서버가 보낸 이름을 그대로 쓴다. 날짜·시각이 붙어 있어 겹치지 않는다.
+  const url = URL.createObjectURL(res.data)
   const link = document.createElement('a')
   link.href = url
-  link.download = fileName
+  link.download = fileNameFrom(res.headers?.['content-disposition']) || fallbackName
   link.click()
   URL.revokeObjectURL(url)
+}
+
+/** Content-Disposition 의 filename*=UTF-8''... 를 읽는다. 없으면 null. */
+function fileNameFrom(disposition) {
+  if (!disposition) return null
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[1])
+    } catch {
+      return null
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)
+  return plain ? plain[1] : null
 }
 
 /**
