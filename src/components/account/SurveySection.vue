@@ -63,6 +63,7 @@ const surveys = computed(() => {
     return {
       surveyId: row.surveyId,
       date: formatDate(row.occurredAt),
+      progress: row.progress ?? null,
       profile: PROFILE_LABEL[snapshot.profileCode] ?? null,
       regions: Array.isArray(snapshot.desiredRegions) ? snapshot.desiredRegions : [],
       area: min && max ? `${min}~${max}평` : null,
@@ -70,6 +71,37 @@ const surveys = computed(() => {
     }
   })
 })
+
+/**
+ * 설문 하나가 어디까지 갔는지. 서버가 센 자취를 단계 이름으로 바꾼다.
+ * 마지막 단계(요약 보고서)는 남는 자취가 없어 여기서 가릴 수 없다.
+ */
+const PAST_STAGES = ['설문조사', '매물 추천', '매물 선택', '금융상품']
+
+function stageOf(progress) {
+  if (!progress) return null
+  const reached = Math.min(progress.stage ?? 1, PAST_STAGES.length)
+  return {
+    reached,
+    total: PAST_STAGES.length,
+    label: PAST_STAGES[reached - 1],
+    detail: stageDetail(progress),
+  }
+}
+
+function stageDetail(progress) {
+  const parts = []
+  if (progress.recommendedCount) parts.push(`추천 ${progress.recommendedCount}곳`)
+  if (progress.favoriteCount) {
+    parts.push(
+      progress.selectedCount
+        ? `${progress.favoriteCount}곳 담아 ${progress.selectedCount}곳 선택`
+        : `${progress.favoriteCount}곳 담음`,
+    )
+  }
+  if (progress.financeCount) parts.push(`금융상품 ${progress.financeCount}개`)
+  return parts.join(' · ')
+}
 
 /** 가장 최근 설문이 지금 진행 중인 여정이다. */
 const current = computed(() => surveys.value[0] ?? null)
@@ -247,6 +279,27 @@ onMounted(async () => {
                 <dd class="strong">{{ survey.budget }}</dd>
               </template>
             </dl>
+
+            <div v-if="stageOf(survey.progress)" class="past-stage">
+              <span class="past-stage-head">
+                <b>{{ stageOf(survey.progress).label }}</b>까지 진행
+                <span class="past-stage-count">
+                  {{ stageOf(survey.progress).reached }} / {{ stageOf(survey.progress).total }}
+                </span>
+              </span>
+
+              <span class="past-bar" aria-hidden="true">
+                <i
+                  v-for="n in stageOf(survey.progress).total"
+                  :key="n"
+                  :class="{ on: n <= stageOf(survey.progress).reached }"
+                ></i>
+              </span>
+
+              <span v-if="stageOf(survey.progress).detail" class="past-stage-detail">
+                {{ stageOf(survey.progress).detail }}
+              </span>
+            </div>
 
             <button
               type="button"
@@ -454,6 +507,54 @@ onMounted(async () => {
 .survey-card .fill-btn {
   display: block;
   margin: 18px 0 0 auto;
+}
+
+.past-stage {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid #e9e6df;
+}
+
+.past-stage-head {
+  font-size: 16px;
+  color: #77736b;
+}
+
+.past-stage-head b {
+  color: #545045;
+  font-weight: 800;
+}
+
+.past-stage-count {
+  margin-left: 7px;
+  color: #a27617;
+  font-weight: 700;
+}
+
+/* 칸을 나눠 채운다. 이어진 막대보다 "몇 단계 중 몇" 이 눈에 바로 들어온다. */
+.past-bar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+
+.past-bar i {
+  height: 6px;
+  border-radius: 3px;
+  background: #e9e6df;
+}
+
+.past-bar i.on {
+  background: #ffbb08;
+}
+
+.past-stage-detail {
+  font-size: 15px;
+  color: #918b80;
+  word-break: keep-all;
 }
 
 .pager {
