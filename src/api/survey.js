@@ -19,6 +19,11 @@ export default {
     return http.get("/api/survey/histories").then((res) => res.data);
   },
 
+  /** 보고서를 받아 간 기록. 최신순. */
+  reports() {
+    return http.get("/api/survey/reports").then((res) => res.data);
+  },
+
   /** 지난 설문 하나. 남의 것이거나 없으면 404. */
   findById(surveyId) {
     return http.get(`/api/survey/detail/${surveyId}`).then((res) => res.data);
