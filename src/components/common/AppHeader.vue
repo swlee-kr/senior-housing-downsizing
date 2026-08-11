@@ -42,22 +42,24 @@ async function handleLogout() {
 </script>
 
 <style scoped>
+/* 흰 바탕이라 어두운 바 대신 아래 경계선으로 본문과 나눈다. */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
-  height: 60px;
-  background-color: #545045;
+  padding: 0 28px;
+  height: 64px;
+  background: #fff;
+  border-bottom: 1px solid #e4e0d8;
 }
 
 .logo-area {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   border: 0;
   background: none;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .logo {
@@ -65,35 +67,62 @@ async function handleLogout() {
   height: 28px;
 }
 
+.title-name {
+  color: #545045;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
 .right-area {
   display: flex;
   align-items: center;
-  gap: 16px;
-}
-
-.mypage-btn {
-  border-radius: 20px;
-  background-color: #545045;
-  border: 2px solid #A69C8C;
-  padding: 8px 16px;
-  color: white;
-}
-
-.logout-btn {
-  background: none;
-  border: none;
-  color: white;
-  font-size: 14px;
-  text-decoration: underline;
-  cursor: pointer;
-  padding: 0;
+  gap: 14px;
 }
 
 .user-name {
-  color: white;
+  color: #77736b;
+  font-size: 15px;
 }
 
-.title-name {
-  color: white;
+.mypage-btn {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid #ddd8d0;
+  border-radius: 8px;
+  background: #fff;
+  color: #545045;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mypage-btn:hover {
+  border-color: #ffb800;
+  color: #a27617;
+}
+
+.logout-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #918b80;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  color: #545045;
+  text-decoration: underline;
+}
+
+@media (max-width: 620px) {
+  .header {
+    padding: 0 16px;
+  }
+
+  .user-name {
+    display: none;
+  }
 }
 </style>
