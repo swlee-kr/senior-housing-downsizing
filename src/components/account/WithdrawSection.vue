@@ -98,8 +98,6 @@ async function goHome() {
 
     <p v-if="error" class="msg danger" aria-live="polite">{{ error }}</p>
 
-    <!-- 계속 이용하기를 크게 둔다. 탈퇴는 되돌리기 어려운 쪽이라 손이 먼저 가면 안 된다. -->
-    <button type="button" class="fill-btn wide" @click="router.push('/')">계속 이용하기</button>
     <button type="button" class="quiet-btn" :disabled="!canSubmit" @click="submit">
       {{ submitting ? '처리 중…' : '회원 탈퇴하기' }}
     </button>
@@ -210,7 +208,7 @@ async function goHome() {
 .quiet-btn {
   display: block;
   width: 100%;
-  margin-top: 12px;
+  margin-top: 22px;
   padding: 15px 20px;
   border: 1px solid #e4e0d8;
   border-radius: 9px;
@@ -276,6 +274,12 @@ async function goHome() {
   line-height: 1.6;
   color: #5a564d;
   word-break: keep-all;
+}
+
+/* label 은 기본이 inline 이라 안쪽 칸이 폭을 못 채운다. 안내 문구가 잘렸다. */
+.field {
+  display: block;
+  margin-bottom: 4px;
 }
 
 .field-label {

@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { authStore } from '@/stores/authStore'
 import { changePassword, getMe, updateMe } from '@/api/authApi'
 import { isStrongPassword, PASSWORD_RULE_MESSAGE } from '@/utils/passwordPolicy'
-import { Check, Eye, EyeOff, Lock, Mail, User } from '@lucide/vue'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Eye, EyeOff, Lock, Mail, User } from '@lucide/vue'
 
 const router = useRouter()
 
@@ -18,6 +18,46 @@ const error = ref('')
 const nameInput = ref('')
 const birthYearInput = ref('')
 const saving = ref(false)
+
+/** 출생연도는 직접 칠 수도 있고 달력에서 고를 수도 있다. 회원가입 화면과 같은 방식이다. */
+const thisYear = new Date().getFullYear()
+const thisDecade = Math.floor(thisYear / 10) * 10
+const yearOpen = ref(false)
+const decade = ref(1960)
+
+const decadeYears = computed(() =>
+  Array.from({ length: 10 }, (_, index) => decade.value + index),
+)
+
+const isBirthYearValid = computed(() => {
+  const year = Number(birthYearInput.value)
+  return /^\d{4}$/.test(String(birthYearInput.value)) && year >= 1900 && year <= thisYear
+})
+
+function toggleYear() {
+  if (!yearOpen.value) {
+    decade.value = isBirthYearValid.value
+      ? Math.floor(Number(birthYearInput.value) / 10) * 10
+      : 1960
+  }
+  yearOpen.value = !yearOpen.value
+}
+
+function moveDecade(amount) {
+  decade.value = Math.min(thisDecade, Math.max(1900, decade.value + amount))
+}
+
+function pickYear(year) {
+  birthYearInput.value = String(year)
+  yearOpen.value = false
+}
+
+/** 달력 안에서 버튼을 옮겨 다닐 때는 닫지 않는다. */
+function onYearFocusOut(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) {
+    yearOpen.value = false
+  }
+}
 
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -33,7 +73,6 @@ const age = computed(() => {
 })
 
 const displayName = computed(() => me.value.name || authStore.state.user?.name || '회원')
-const initial = computed(() => displayName.value.trim().charAt(0) || '·')
 
 const isNewValid = computed(() => isStrongPassword(newPassword.value))
 const isMatched = computed(
@@ -186,16 +225,63 @@ async function submitPassword() {
       <span class="field-box"><input v-model.trim="nameInput" name="name" /></span>
     </label>
 
-    <label class="field">
+    <div class="field">
       <span class="field-label">출생연도</span>
-      <span class="field-box">
-        <input v-model.number="birthYearInput" name="birthYear" inputmode="numeric" placeholder="예: 1958" />
-      </span>
-    </label>
+      <div class="year-picker" @focusout="onYearFocusOut" @keydown.esc="yearOpen = false">
+        <span class="field-box">
+          <input
+            v-model="birthYearInput"
+            name="birthYear"
+            inputmode="numeric"
+            maxlength="4"
+            placeholder="예: 1958 (직접 입력하거나 달력에서 고르세요)"
+            @focus="yearOpen = false"
+          />
+          <button
+            type="button"
+            class="eye"
+            :aria-expanded="yearOpen"
+            aria-label="출생연도 달력 열기"
+            @click="toggleYear"
+          >
+            <CalendarDays :size="19" />
+          </button>
+        </span>
+
+        <div v-if="yearOpen" class="year-panel" role="dialog" aria-label="출생연도 선택">
+          <div class="year-head">
+            <button type="button" :disabled="decade <= 1900" aria-label="이전 10년" @click="moveDecade(-10)">
+              <ChevronLeft :size="18" />
+            </button>
+            <strong>{{ decade }}년대</strong>
+            <button type="button" :disabled="decade >= thisDecade" aria-label="다음 10년" @click="moveDecade(10)">
+              <ChevronRight :size="18" />
+            </button>
+          </div>
+
+          <div class="year-grid">
+            <button
+              v-for="year in decadeYears"
+              :key="year"
+              type="button"
+              class="year-option"
+              :class="{ on: String(birthYearInput) === String(year) }"
+              :disabled="year > thisYear"
+              @click="pickYear(year)"
+            >
+              {{ year }}
+            </button>
+          </div>
+        </div>
+      </div>
+      <p v-if="birthYearInput && !isBirthYearValid" class="msg danger">
+        1900년부터 {{ thisYear }}년 사이로 입력해주세요.
+      </p>
+    </div>
 
     <p v-if="error" class="msg danger" aria-live="polite">{{ error }}</p>
 
-    <button class="fill-btn wide" type="button" :disabled="saving" @click="saveName">
+    <button class="fill-btn wide" type="button" :disabled="saving || !isBirthYearValid" @click="saveName">
       {{ saving ? '저장 중…' : '저장' }}
     </button>
     <button class="text-btn center-btn" type="button" @click="mode = 'view'">돌아가기</button>
@@ -204,17 +290,6 @@ async function submitPassword() {
   <!-- 계정 보기 -->
   <section v-else class="panel">
     <h2 class="panel-title">계정 정보</h2>
-
-    <div class="identity">
-      <span class="avatar" aria-hidden="true">{{ initial }}</span>
-      <div>
-        <p class="identity-name">
-          {{ displayName }}
-          <span v-if="age" class="identity-age">{{ age }}세</span>
-        </p>
-        <p class="identity-sub">작은 둥지와 함께하고 계세요</p>
-      </div>
-    </div>
 
     <p v-if="message" class="msg ok" aria-live="polite">{{ message }}</p>
 
@@ -241,49 +316,6 @@ async function submitPassword() {
 </template>
 
 <style scoped>
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 22px 24px;
-  margin-bottom: 4px;
-  border-radius: 13px;
-  background: linear-gradient(90deg, #fff4cc 0%, #fffcf0 100%);
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  border-radius: 28px;
-  background: #e8b400;
-  color: #fff;
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.identity-name {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  color: #545045;
-}
-
-.identity-age {
-  margin-left: 8px;
-  font-size: 17px;
-  font-weight: 500;
-  color: #77736b;
-}
-
-.identity-sub {
-  margin: 6px 0 0;
-  font-size: 15px;
-  color: #918b80;
-}
-
 .rows {
   margin: 0;
 }
@@ -332,6 +364,11 @@ async function submitPassword() {
   flex-shrink: 0;
   font-size: 15px;
   color: #a19a8d;
+}
+
+/* label 은 기본이 inline 이라 안쪽 칸이 폭을 못 채운다. 버튼과 끝이 어긋났다. */
+.field {
+  display: block;
 }
 
 .field + .field {
@@ -397,6 +434,86 @@ async function submitPassword() {
 
 .rules li.ok {
   color: #5a564d;
+}
+
+.year-picker {
+  position: relative;
+}
+
+.year-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #ddd8d0;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(50, 44, 34, 0.15);
+}
+
+.year-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.year-head strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: #545045;
+}
+
+.year-head button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #ddd8d0;
+  border-radius: 8px;
+  background: #fff;
+  color: #625c54;
+  cursor: pointer;
+}
+
+.year-head button:disabled {
+  color: #cdc8c0;
+  cursor: default;
+}
+
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.year-option {
+  height: 42px;
+  border: 1px solid #e4e0d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #5a564d;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.year-option:hover:not(:disabled) {
+  border-color: #ffb800;
+}
+
+.year-option.on {
+  border-color: #ffbb08;
+  background: #ffbb08;
+  color: #342e22;
+  font-weight: 800;
+}
+
+.year-option:disabled {
+  color: #cdc8c0;
+  background: #f7f5f0;
+  cursor: default;
 }
 
 .center-btn {
