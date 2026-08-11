@@ -691,23 +691,28 @@ async function reason(error) {
   font-size: 14px;
 }
 
-/* ── 순 여유자금 / 투자 가능 금액 박스 ── */
+/* ── 순 여유자금 / 투자 가능 금액 박스 (Clean & Bold 스타일) ── */
 .net-fund-box {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  background: var(--kb-yellow-soft);
-  border: 2px solid var(--card-selected-border);
+  background: #fff;
+  border: 1px solid #e5e3dd;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
   border-radius: 12px;
-  padding: 16px 20px;
+  padding: 20px 24px;
   margin-top: 16px;
   font-weight: 700;
   font-size: 16px;
+  color: var(--text-dark);
 }
 
 .net-fund-box strong {
-  font-size: 22px;
+  font-size: 26px;
+  color: #111;
+  letter-spacing: -0.5px;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 65%, rgba(255, 204, 0, 0.5) 65%);
 }
 
 /* ── 상세 토글: 근거 링크라 결과 박스보다 가볍게. 클릭 영역은 padding으로 확보 ── */
@@ -809,21 +814,24 @@ async function reason(error) {
 .pf-item-amount { font-size: 16px; font-weight: 800; color: var(--text-dark); }
 .pf-item-pct { font-size: 14px; font-weight: 800; color: var(--kb-yellow-deep); }
 
-/* 파트 2의 결과 박스. 파트 1의 net-fund-box 자리와 같은 위치·무게 */
+/* 파트 2의 결과 박스. 파트 1의 net-fund-box와 통일된 Clean & Bold 스타일 */
 .result-line {
   margin: 16px 0 0;
-  padding: 16px 20px;
-  background: var(--kb-yellow-soft);
-  border: 2px solid var(--card-selected-border);
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid #e5e3dd;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
   border-radius: 12px;
   text-align: center;
-  font-size: 16px;
+  font-size: 17px;
   color: var(--text-dark);
+  line-height: 1.5;
 }
 
 .result-line b {
   font-weight: 800;
-  color: var(--kb-yellow-deep);
+  color: #111;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 65%, rgba(255, 204, 0, 0.5) 65%);
 }
 
 /* 색상 토큰 */
