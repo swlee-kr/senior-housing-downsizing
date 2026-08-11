@@ -92,8 +92,12 @@ function stageOf(progress) {
 }
 
 /**
- * 그 설문이 멈춘 자리로 보낸다. 설문 화면부터 다시 밟게 하면
- * 이미 끝낸 단계를 또 지나야 한다.
+ * 그 설문이 다음에 할 자리로 보낸다.
+ *
+ * <p>도달한 단계로 보내면 이미 끝낸 일을 다시 하게 된다. 특히 설문만 마친
+ * 설문(추천 목록을 아직 안 열어 자취가 없는 경우)을 설문 화면으로 보내면,
+ * 완료된 설문이라 마지막 칸인 지역 설정에 서 버린다.
+ * 진행 중인 여정 카드와 같은 규칙이다 — 아직 안 한 첫 단계로 간다.
  */
 const moving = ref(null)
 
@@ -105,12 +109,17 @@ async function goToStage(row) {
   const loaded = await surveyStore.loadById(row.surveyId)
   moving.value = null
 
-  const stage = stageOf(row.progress)
-  if (!loaded || !stage) {
-    router.push(`/survey/${row.surveyId}?mode=resume`)
-    return
-  }
-  router.push(SERVICE_FLOW[stage.reached - 1].to)
+  router.push(nextStepOf(row.progress).to)
+}
+
+/**
+ * 이 목록은 마친 설문만 담는다. 그러니 최소한 매물 추천부터 볼 수 있다.
+ * 진행 상태를 못 셌을 때도 설문 화면이 아니라 추천 목록으로 보낸다.
+ */
+function nextStepOf(progress) {
+  const stage = stageOf(progress)
+  const index = stage ? Math.min(stage.reached, SERVICE_FLOW.length - 1) : 1
+  return SERVICE_FLOW[index]
 }
 
 function stageDetail(progress) {
@@ -331,7 +340,7 @@ onMounted(async () => {
               :disabled="moving === survey.surveyId"
               @click="goToStage(survey)"
             >
-              {{ moving === survey.surveyId ? '불러오는 중…' : `${stageOf(survey.progress)?.label ?? '설문'} 이어보기` }}
+              {{ moving === survey.surveyId ? '불러오는 중…' : `${nextStepOf(survey.progress).label}부터 이어서 하기` }}
             </button>
           </li>
         </ul>
