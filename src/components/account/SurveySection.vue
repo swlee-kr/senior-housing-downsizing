@@ -5,6 +5,7 @@ import { SERVICE_FLOW, FLOW_TOTAL } from '@/constants/flow'
 import surveyApi from '@/api/survey'
 import { getFavoriteProperties } from '@/api/favoriteApi'
 import { fetchFavoriteProducts } from '@/api/financeApi'
+import { Check } from '@lucide/vue'
 
 const router = useRouter()
 
@@ -189,7 +190,9 @@ onMounted(async () => {
             class="step"
             :class="{ done: step.done, next: step.key === nextStep?.key }"
           >
-            <span class="step-mark" aria-hidden="true">{{ step.done ? '✓' : index + 1 }}</span>
+            <span class="step-mark" aria-hidden="true">
+              <Check v-if="step.done" :size="16" /><template v-else>{{ index + 1 }}</template>
+            </span>
             <span class="step-body">
               <span class="step-label">{{ step.label }}</span>
               <span v-if="step.note" class="step-note">{{ step.note }}</span>
@@ -305,30 +308,30 @@ onMounted(async () => {
   margin: 0;
   font-size: 19px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .progress-count {
   flex-shrink: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #8a6d05;
+  color: #a27617;
 }
 
 .journey {
   padding: 22px 24px 24px;
-  border: 1px solid #e5e0d4;
-  border-radius: 14px;
-  background: #fffdf7;
+  border: 1px solid #e4e0d8;
+  border-radius: 13px;
+  background: #fffcf0;
 }
 
 .journey-cond {
   margin: 0 0 18px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #f0ece2;
+  border-bottom: 1px solid #e9e6df;
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #545045;
   word-break: keep-all;
 }
 
@@ -346,7 +349,7 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .step-mark {
@@ -356,21 +359,21 @@ onMounted(async () => {
   height: 30px;
   flex-shrink: 0;
   border-radius: 15px;
-  background: #ece8de;
-  color: #8a857d;
+  background: #efeeec;
+  color: #918b80;
   font-size: 15px;
   font-weight: 700;
 }
 
 .step.done .step-mark {
-  background: #f0b400;
-  color: #3d2f00;
+  background: #ffbb08;
+  color: #342e22;
 }
 
 /* 다음에 할 일만 배경을 준다. 어디를 눌러야 할지 한눈에 보이게. */
 .step.next {
-  background: #fff6dd;
-  outline: 2px solid #f5d987;
+  background: #fffcf0;
+  outline: 2px solid #ffb800;
 }
 
 .step-body {
@@ -384,17 +387,17 @@ onMounted(async () => {
 .step-label {
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .step:not(.done):not(.next) .step-label {
-  color: #8a857d;
+  color: #918b80;
   font-weight: 500;
 }
 
 .step-note {
   font-size: 15px;
-  color: #6b6660;
+  color: #77736b;
 }
 
 .survey-list {
@@ -407,18 +410,18 @@ onMounted(async () => {
 
 .survey-card {
   padding: 20px 22px 22px;
-  border: 1px solid #e5e0d4;
-  border-radius: 14px;
+  border: 1px solid #e4e0d8;
+  border-radius: 13px;
   background: #fff;
 }
 
 .survey-date {
   margin: 0 0 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f0ece2;
+  border-bottom: 1px solid #e9e6df;
   font-size: 15px;
   font-weight: 600;
-  color: #8a857d;
+  color: #918b80;
 }
 
 /* 값만 늘어놓으면 무슨 값인지 알 수 없다. 이름을 붙여 짝으로 읽게 한다. */
@@ -439,12 +442,12 @@ onMounted(async () => {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #545045;
   word-break: keep-all;
 }
 
 .survey-facts dd.strong {
-  color: #8a6d05;
+  color: #a27617;
   font-size: 18px;
 }
 
@@ -467,10 +470,10 @@ onMounted(async () => {
   min-width: 46px;
   height: 46px;
   padding: 0 14px;
-  border: 1px solid #ddd6c8;
-  border-radius: 10px;
+  border: 1px solid #ddd8d0;
+  border-radius: 8px;
   background: #fff;
-  color: #4a453e;
+  color: #5a564d;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -478,20 +481,20 @@ onMounted(async () => {
 
 .pager-arrow:disabled {
   color: #bdb8ae;
-  background: #f2efe8;
+  background: #f1efe8;
   cursor: default;
 }
 
 .pager-arrow:not(:disabled):hover,
 .pager-num:hover {
-  border-color: #b8930a;
-  color: #8a6d05;
+  border-color: #ffb800;
+  color: #a27617;
 }
 
 .pager-num.on {
-  border-color: #f0b400;
-  background: #f0b400;
-  color: #3d2f00;
+  border-color: #ffbb08;
+  background: #ffbb08;
+  color: #342e22;
 }
 
 .pager-nums {

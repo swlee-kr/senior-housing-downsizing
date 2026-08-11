@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { authStore } from '@/stores/authStore'
 import { changePassword, getMe, updateMe } from '@/api/authApi'
 import { isStrongPassword, PASSWORD_RULE_MESSAGE } from '@/utils/passwordPolicy'
+import { Check, Eye, EyeOff, Lock, Mail, User } from '@lucide/vue'
 
 const router = useRouter()
 
@@ -125,7 +126,7 @@ async function submitPassword() {
           autocomplete="current-password"
         />
         <button type="button" class="eye" :aria-label="showCurrent ? '숨기기' : '보기'" @click="showCurrent = !showCurrent">
-          {{ showCurrent ? '🙈' : '👁' }}
+          <component :is="showCurrent ? EyeOff : Eye" :size="19" />
         </button>
       </span>
     </label>
@@ -140,14 +141,14 @@ async function submitPassword() {
           autocomplete="new-password"
         />
         <button type="button" class="eye" :aria-label="showNew ? '숨기기' : '보기'" @click="showNew = !showNew">
-          {{ showNew ? '🙈' : '👁' }}
+          <component :is="showNew ? EyeOff : Eye" :size="19" />
         </button>
       </span>
     </label>
 
     <ul class="rules">
       <li v-for="rule in rules" :key="rule.label" :class="{ ok: rule.ok }">
-        <span aria-hidden="true">✓</span>{{ rule.label }}
+        <Check :size="15" aria-hidden="true" />{{ rule.label }}
       </li>
     </ul>
 
@@ -161,7 +162,7 @@ async function submitPassword() {
           autocomplete="new-password"
         />
         <button type="button" class="eye" :aria-label="showConfirm ? '숨기기' : '보기'" @click="showConfirm = !showConfirm">
-          {{ showConfirm ? '🙈' : '👁' }}
+          <component :is="showConfirm ? EyeOff : Eye" :size="19" />
         </button>
       </span>
     </label>
@@ -219,19 +220,19 @@ async function submitPassword() {
 
     <dl class="rows">
       <div class="row">
-        <dt><span aria-hidden="true">👤</span> 이름</dt>
+        <dt><User :size="17" aria-hidden="true" /> 이름</dt>
         <dd class="strong">{{ displayName }}<span v-if="age"> ({{ age }}세)</span></dd>
         <button type="button" class="line-btn" @click="startEditName">변경</button>
       </div>
 
       <div class="row">
-        <dt><span aria-hidden="true">✉</span> 이메일</dt>
+        <dt><Mail :size="17" aria-hidden="true" /> 이메일</dt>
         <dd class="strong">{{ me.email || '—' }}</dd>
         <span class="row-note">로그인 계정 · 변경 불가</span>
       </div>
 
       <div class="row">
-        <dt><span aria-hidden="true">🔒</span> 비밀번호</dt>
+        <dt><Lock :size="17" aria-hidden="true" /> 비밀번호</dt>
         <dd class="dots">••••••••</dd>
         <button type="button" class="line-btn" @click="startChangePassword">변경</button>
       </div>
@@ -246,8 +247,8 @@ async function submitPassword() {
   gap: 18px;
   padding: 22px 24px;
   margin-bottom: 4px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, #fdf6e3 0%, #fffdf7 100%);
+  border-radius: 13px;
+  background: linear-gradient(90deg, #fff4cc 0%, #fffcf0 100%);
 }
 
 .avatar {
@@ -267,20 +268,20 @@ async function submitPassword() {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .identity-age {
   margin-left: 8px;
   font-size: 17px;
   font-weight: 500;
-  color: #6b6660;
+  color: #77736b;
 }
 
 .identity-sub {
   margin: 6px 0 0;
   font-size: 15px;
-  color: #8a857d;
+  color: #918b80;
 }
 
 .rows {
@@ -292,7 +293,7 @@ async function submitPassword() {
   align-items: center;
   gap: 16px;
   padding: 18px 4px;
-  border-bottom: 1px solid #f0ece2;
+  border-bottom: 1px solid #e9e6df;
 }
 
 .row:last-child {
@@ -300,10 +301,13 @@ async function submitPassword() {
 }
 
 .row dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 132px;
   flex-shrink: 0;
   font-size: 17px;
-  color: #6b6660;
+  color: #77736b;
 }
 
 .row dd {
@@ -311,7 +315,7 @@ async function submitPassword() {
   min-width: 0;
   margin: 0;
   font-size: 18px;
-  color: #1a1a1a;
+  color: #545045;
   word-break: break-all;
 }
 
@@ -321,13 +325,13 @@ async function submitPassword() {
 
 .row dd.dots {
   letter-spacing: 3px;
-  color: #8a857d;
+  color: #918b80;
 }
 
 .row-note {
   flex-shrink: 0;
   font-size: 15px;
-  color: #a8a29a;
+  color: #a19a8d;
 }
 
 .field + .field {
@@ -339,7 +343,7 @@ async function submitPassword() {
   margin-bottom: 8px;
   font-size: 16px;
   font-weight: 600;
-  color: #4a453e;
+  color: #5a564d;
 }
 
 .field-box {
@@ -347,8 +351,8 @@ async function submitPassword() {
   align-items: center;
   gap: 8px;
   padding: 0 16px;
-  border: 1px solid #e5e0d4;
-  border-radius: 12px;
+  border: 1px solid #e4e0d8;
+  border-radius: 9px;
   background: #faf8f2;
 }
 
@@ -359,7 +363,7 @@ async function submitPassword() {
   border: 0;
   background: none;
   font-size: 17px;
-  color: #1a1a1a;
+  color: #545045;
   outline: none;
 }
 
@@ -385,12 +389,14 @@ async function submitPassword() {
   color: #b3ada3;
 }
 
-.rules li span {
-  margin-right: 6px;
+.rules li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .rules li.ok {
-  color: #4a453e;
+  color: #5a564d;
 }
 
 .center-btn {

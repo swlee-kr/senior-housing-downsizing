@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { authStore } from '@/stores/authStore'
 import { requestDeletion } from '@/api/authApi'
 import { WITHDRAW_REASONS } from '@/constants/support'
+import { Clock, TriangleAlert } from '@lucide/vue'
 
 const router = useRouter()
 
@@ -39,7 +40,7 @@ async function goHome() {
 
 <template>
   <section v-if="done" class="panel center-panel">
-    <span class="done-icon" aria-hidden="true">🕐</span>
+    <span class="done-icon" aria-hidden="true"><Clock :size="30" /></span>
     <h2 class="done-title">회원 탈퇴가 접수되었어요</h2>
     <p class="done-sub">그동안 작은 둥지를 이용해주셔서<br />감사했습니다</p>
 
@@ -57,7 +58,7 @@ async function goHome() {
     <p class="panel-sub">탈퇴 전에 아래 내용을 꼭 확인해주세요</p>
 
     <div class="warn">
-      <p class="warn-title"><span aria-hidden="true">⚠</span> 탈퇴하면 이렇게 돼요</p>
+      <p class="warn-title"><TriangleAlert :size="18" aria-hidden="true" /> 탈퇴하면 이렇게 돼요</p>
       <ul>
         <li>탈퇴 신청 후 30일간 계정이 보관되며, 이 기간 안에 로그인하시면 탈퇴가 취소돼요</li>
         <li>30일이 지나면 관심 매물, 설문 결과, 금융상품 추천 결과가 모두 삭제돼요</li>
@@ -109,17 +110,20 @@ async function goHome() {
 .panel-sub {
   margin: -6px 0 22px;
   font-size: 17px;
-  color: #6b6660;
+  color: #77736b;
 }
 
 .warn {
   padding: 20px 22px;
   margin-bottom: 26px;
-  border-radius: 12px;
-  background: #fdf6e3;
+  border-radius: 9px;
+  background: #fff4cc;
 }
 
 .warn-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 10px;
   font-size: 17px;
   font-weight: 700;
@@ -144,7 +148,7 @@ async function goHome() {
   margin: 0 0 12px;
   font-size: 17px;
   font-weight: 600;
-  color: #4a453e;
+  color: #5a564d;
 }
 
 .reasons {
@@ -158,17 +162,17 @@ async function goHome() {
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  border: 1px solid #e5e0d4;
-  border-radius: 12px;
+  border: 1px solid #e4e0d8;
+  border-radius: 9px;
   background: #fff;
   font-size: 17px;
-  color: #1a1a1a;
+  color: #545045;
   cursor: pointer;
 }
 
 .reason.on {
-  border-color: #f0b400;
-  background: #fffaea;
+  border-color: #ffbb08;
+  background: #fffcf0;
 }
 
 .reason input {
@@ -184,23 +188,23 @@ async function goHome() {
   gap: 12px;
   padding: 16px 20px;
   margin: 20px 0 22px;
-  border-radius: 12px;
-  background: #f4f1ea;
+  border-radius: 9px;
+  background: #efece4;
   font-size: 16px;
-  color: #4a453e;
+  color: #5a564d;
   cursor: pointer;
   word-break: keep-all;
 }
 
 .agree.on {
-  background: #fff6dd;
+  background: #fffcf0;
 }
 
 .agree input {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  accent-color: #f0b400;
+  accent-color: #ffbb08;
 }
 
 .quiet-btn {
@@ -208,17 +212,17 @@ async function goHome() {
   width: 100%;
   margin-top: 12px;
   padding: 15px 20px;
-  border: 1px solid #e5e0d4;
-  border-radius: 12px;
+  border: 1px solid #e4e0d8;
+  border-radius: 9px;
   background: #fff;
-  color: #a8a29a;
+  color: #a19a8d;
   font-size: 17px;
   cursor: pointer;
 }
 
 .quiet-btn:not(:disabled):hover {
   border-color: #d08a8a;
-  color: #b3453f;
+  color: #a84b43;
 }
 
 .quiet-btn:disabled {
@@ -247,14 +251,14 @@ async function goHome() {
   margin: 0;
   font-size: 24px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .done-sub {
   margin: 12px 0 24px;
   font-size: 17px;
   line-height: 1.6;
-  color: #6b6660;
+  color: #77736b;
 }
 
 .done-list {
@@ -262,15 +266,15 @@ async function goHome() {
   gap: 10px;
   margin: 0 0 26px;
   padding: 22px 24px 22px 42px;
-  border-radius: 12px;
-  background: #f4f1ea;
+  border-radius: 9px;
+  background: #efece4;
   text-align: left;
 }
 
 .done-list li {
   font-size: 16px;
   line-height: 1.6;
-  color: #4a453e;
+  color: #5a564d;
   word-break: keep-all;
 }
 
@@ -279,14 +283,14 @@ async function goHome() {
   margin-bottom: 8px;
   font-size: 16px;
   font-weight: 600;
-  color: #4a453e;
+  color: #5a564d;
 }
 
 .field-box {
   display: flex;
   padding: 0 16px;
-  border: 1px solid #e5e0d4;
-  border-radius: 12px;
+  border: 1px solid #e4e0d8;
+  border-radius: 9px;
   background: #faf8f2;
 }
 

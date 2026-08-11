@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { FAQS, NOTICES, POLICIES } from '@/constants/support'
+import { ChevronDown, ChevronRight, ChevronUp, Phone, X } from '@lucide/vue'
 
 /** null | 'notice' | 'faq' | 'policy' */
 const openModal = ref(null)
@@ -24,13 +25,13 @@ function isOpen(question) {
 
     <div class="menu-grid">
       <button type="button" class="menu-item" @click="openModal = 'notice'">
-        공지사항 <span aria-hidden="true">›</span>
+        공지사항 <ChevronRight :size="19" aria-hidden="true" />
       </button>
       <button type="button" class="menu-item" @click="openModal = 'faq'">
-        자주 묻는 질문 <span aria-hidden="true">›</span>
+        자주 묻는 질문 <ChevronRight :size="19" aria-hidden="true" />
       </button>
       <button type="button" class="menu-item" @click="openModal = 'policy'">
-        약관 / 정책 <span aria-hidden="true">›</span>
+        약관 / 정책 <ChevronRight :size="19" aria-hidden="true" />
       </button>
     </div>
 
@@ -39,7 +40,7 @@ function isOpen(question) {
         <p class="call-title">궁금한 점이 있으신가요?</p>
         <p class="call-sub">평일 09:00 - 18:00 · 상담원과 바로 통화할 수 있어요</p>
       </div>
-      <a class="call-btn" href="tel:15880000">📞 전화 상담 연결</a>
+      <a class="call-btn" href="tel:15880000"><Phone :size="17" aria-hidden="true" />전화 상담 연결</a>
     </div>
   </section>
 
@@ -49,7 +50,7 @@ function isOpen(question) {
         <h3>
           {{ openModal === 'notice' ? '공지사항' : openModal === 'faq' ? '자주 묻는 질문' : '약관 및 정책' }}
         </h3>
-        <button type="button" class="close" aria-label="닫기" @click="openModal = null">✕</button>
+        <button type="button" class="close" aria-label="닫기" @click="openModal = null"><X :size="17" /></button>
       </header>
 
       <div class="modal-body">
@@ -68,7 +69,7 @@ function isOpen(question) {
               <button type="button" class="faq-q" @click="toggleFaq(item.q)">
                 <span class="badge">Q</span>
                 <span class="faq-text">{{ item.q }}</span>
-                <span class="chevron" aria-hidden="true">{{ isOpen(item.q) ? '⌃' : '⌄' }}</span>
+                <component :is="isOpen(item.q) ? ChevronUp : ChevronDown" :size="18" class="chevron" aria-hidden="true" />
               </button>
               <p v-if="isOpen(item.q)" class="faq-a">
                 <span class="badge dark">A</span>
@@ -89,7 +90,7 @@ function isOpen(question) {
                 시행일자 {{ policy.date }}<span v-if="policy.note"> · {{ policy.note }}</span>
               </span>
             </span>
-            <span class="chevron" aria-hidden="true">›</span>
+            <ChevronRight :size="18" class="chevron" aria-hidden="true" />
           </li>
         </ul>
       </div>
@@ -110,18 +111,18 @@ function isOpen(question) {
   align-items: center;
   justify-content: space-between;
   padding: 20px 22px;
-  border: 1px solid #e5e0d4;
-  border-radius: 12px;
+  border: 1px solid #e4e0d8;
+  border-radius: 9px;
   background: #fff;
-  color: #1a1a1a;
+  color: #545045;
   font-size: 18px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .menu-item:hover {
-  border-color: #b8930a;
-  background: #fffdf7;
+  border-color: #ffb800;
+  background: #fffcf0;
 }
 
 .call-card {
@@ -131,7 +132,7 @@ function isOpen(question) {
   gap: 16px;
   flex-wrap: wrap;
   padding: 22px 24px;
-  border-radius: 14px;
+  border-radius: 13px;
   background: #f7d774;
 }
 
@@ -139,7 +140,7 @@ function isOpen(question) {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #3d2f00;
+  color: #342e22;
 }
 
 .call-sub {
@@ -150,11 +151,14 @@ function isOpen(question) {
 }
 
 .call-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex-shrink: 0;
   padding: 13px 20px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
-  color: #3d2f00;
+  color: #342e22;
   font-size: 16px;
   font-weight: 700;
   text-decoration: none;
@@ -175,7 +179,7 @@ function isOpen(question) {
   flex-direction: column;
   width: min(620px, 100%);
   max-height: min(78vh, 720px);
-  border-radius: 16px;
+  border-radius: 13px;
   background: #fff;
   overflow: hidden;
 }
@@ -185,21 +189,23 @@ function isOpen(question) {
   align-items: center;
   justify-content: space-between;
   padding: 22px 24px;
-  border-bottom: 1px solid #f0ece2;
+  border-bottom: 1px solid #e9e6df;
 }
 
 .modal-head h3 {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .close {
+  display: grid;
+  place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid #e5e0d4;
-  border-radius: 10px;
+  border: 1px solid #e4e0d8;
+  border-radius: 8px;
   background: #fff;
   font-size: 15px;
   cursor: pointer;
@@ -222,7 +228,7 @@ function isOpen(question) {
   align-items: center;
   gap: 10px;
   padding: 16px 0;
-  border-bottom: 1px solid #f4f1ea;
+  border-bottom: 1px solid #efece4;
 }
 
 .req {
@@ -239,27 +245,27 @@ function isOpen(question) {
   flex: 1;
   min-width: 0;
   font-size: 16px;
-  color: #1a1a1a;
+  color: #545045;
   word-break: keep-all;
 }
 
 .notice-date {
   flex-shrink: 0;
   font-size: 14px;
-  color: #a8a29a;
+  color: #a19a8d;
 }
 
 .faq-group + .faq-group {
   margin-top: 22px;
   padding-top: 22px;
-  border-top: 1px solid #f4f1ea;
+  border-top: 1px solid #efece4;
 }
 
 .faq-group h4 {
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 700;
-  color: #8a857d;
+  color: #918b80;
 }
 
 .faq-item + .faq-item {
@@ -293,8 +299,8 @@ function isOpen(question) {
   height: 24px;
   flex-shrink: 0;
   border-radius: 6px;
-  background: #f0ece2;
-  color: #6b6660;
+  background: #e9e6df;
+  color: #77736b;
   font-size: 13px;
   font-weight: 700;
 }
@@ -309,7 +315,7 @@ function isOpen(question) {
   min-width: 0;
   font-size: 16px;
   line-height: 1.6;
-  color: #1a1a1a;
+  color: #545045;
   word-break: keep-all;
 }
 
@@ -318,12 +324,12 @@ function isOpen(question) {
 }
 
 .faq-a .faq-text {
-  color: #4a453e;
+  color: #5a564d;
 }
 
 .chevron {
   flex-shrink: 0;
-  color: #a8a29a;
+  color: #a19a8d;
 }
 
 .policy-list li {
@@ -331,7 +337,7 @@ function isOpen(question) {
   align-items: center;
   gap: 12px;
   padding: 18px 0;
-  border-bottom: 1px solid #f4f1ea;
+  border-bottom: 1px solid #efece4;
 }
 
 .policy-body {
@@ -344,7 +350,7 @@ function isOpen(question) {
 .policy-title {
   font-size: 17px;
   font-weight: 600;
-  color: #1a1a1a;
+  color: #545045;
   word-break: keep-all;
 }
 
@@ -360,7 +366,7 @@ function isOpen(question) {
 
 .policy-sub {
   font-size: 14px;
-  color: #a8a29a;
+  color: #a19a8d;
 }
 
 @media (max-width: 620px) {

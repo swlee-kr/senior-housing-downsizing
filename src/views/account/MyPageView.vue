@@ -92,8 +92,8 @@ const section = computed(() => SECTIONS[current.value])
  */
 .mypage .panel {
   padding: 30px 32px 34px;
-  border: 1px solid #e5e0d4;
-  border-radius: 16px;
+  border: 1px solid #e4e0d8;
+  border-radius: 13px;
   background: #fff;
 }
 
@@ -105,8 +105,9 @@ const section = computed(() => SECTIONS[current.value])
 .mypage .panel-title {
   margin: 0 0 20px;
   font-size: 22px;
-  font-weight: 700;
-  color: #1a1a1a;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #545045;
 }
 
 .mypage .panel-title.center {
@@ -115,23 +116,24 @@ const section = computed(() => SECTIONS[current.value])
 }
 
 .mypage .fill-btn {
-  padding: 13px 22px;
+  height: 50px;
+  padding: 0 25px;
   border: 0;
-  border-radius: 12px;
-  background: #f0b400;
-  color: #3d2f00;
-  font-size: 17px;
-  font-weight: 700;
+  border-radius: 9px;
+  background: #ffbb08;
+  color: #342e22;
+  font-size: 16px;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .mypage .fill-btn:hover:not(:disabled) {
-  background: #dca400;
+  background: #ffcc00;
 }
 
 .mypage .fill-btn:disabled {
-  background: #ece8de;
-  color: #a8a29a;
+  background: #efeeec;
+  color: #a19a8d;
   cursor: default;
 }
 
@@ -139,29 +141,29 @@ const section = computed(() => SECTIONS[current.value])
   display: block;
   width: 100%;
   margin-top: 22px;
-  padding: 16px 20px;
-  font-size: 18px;
+  font-size: 17px;
 }
 
 .mypage .line-btn {
   flex-shrink: 0;
-  padding: 10px 18px;
-  border: 1px solid #ddd6c8;
-  border-radius: 10px;
+  height: 45px;
+  padding: 0 20px;
+  border: 1px solid #ddd8d0;
+  border-radius: 8px;
   background: #fff;
-  color: #4a453e;
+  color: #5a564d;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .mypage .line-btn:hover:not(:disabled) {
-  border-color: #b8930a;
-  color: #8a6d05;
+  border-color: #ffb800;
+  color: #a27617;
 }
 
 .mypage .line-btn:disabled {
-  color: #a8a29a;
+  color: #a19a8d;
   cursor: default;
 }
 
@@ -169,7 +171,7 @@ const section = computed(() => SECTIONS[current.value])
   padding: 4px 0;
   border: 0;
   background: none;
-  color: #8a6d05;
+  color: #a27617;
   font-size: 17px;
   font-weight: 600;
   cursor: pointer;
@@ -181,7 +183,7 @@ const section = computed(() => SECTIONS[current.value])
 
 .mypage .muted {
   margin: 0;
-  color: #6b6660;
+  color: #77736b;
   font-size: 17px;
   line-height: 1.7;
   word-break: keep-all;
@@ -193,7 +195,7 @@ const section = computed(() => SECTIONS[current.value])
 }
 
 .mypage .msg.danger {
-  color: #b3453f;
+  color: #a84b43;
 }
 
 .mypage .msg.ok {
@@ -203,8 +205,8 @@ const section = computed(() => SECTIONS[current.value])
 .mypage .empty {
   padding: 44px 28px;
   border: 1px dashed #d5cebe;
-  border-radius: 14px;
-  background: #fffdf7;
+  border-radius: 13px;
+  background: #fffcf0;
   text-align: center;
 }
 
@@ -212,14 +214,14 @@ const section = computed(() => SECTIONS[current.value])
   margin: 0 0 10px;
   font-size: 20px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 </style>
 
 <style scoped>
 .mypage {
   min-height: 100vh;
-  background: #faf8f3;
+  background: #f7f5f0;
 }
 
 .layout {
@@ -239,9 +241,10 @@ const section = computed(() => SECTIONS[current.value])
 
 .side-title {
   margin: 0 0 22px;
-  font-size: 24px;
-  font-weight: 700;
-  color: #1a1a1a;
+  font-size: clamp(22px, 1.7vw, 26px);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: #545045;
 }
 
 .side-list {
@@ -260,36 +263,36 @@ const section = computed(() => SECTIONS[current.value])
   border-left: 3px solid transparent;
   border-radius: 8px;
   background: none;
-  color: #4a453e;
+  color: #5a564d;
   font-size: 17px;
   text-align: left;
   cursor: pointer;
 }
 
 .side-item:hover {
-  background: #f2efe8;
+  background: #f1efe8;
 }
 
 .side-item.on {
   border-left-color: #e8b400;
-  background: #fdf6e3;
+  background: #fff4cc;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .side-line {
   margin: 16px 0;
   border: 0;
-  border-top: 1px solid #e5e0d4;
+  border-top: 1px solid #e4e0d8;
 }
 
 .side-item.danger {
-  color: #b3453f;
+  color: #a84b43;
   font-weight: 600;
 }
 
 .side-item.danger.on {
-  border-left-color: #b3453f;
+  border-left-color: #a84b43;
   background: #fbf0ef;
 }
 
@@ -323,7 +326,7 @@ const section = computed(() => SECTIONS[current.value])
   }
 
   .side-item.danger.on {
-    border-bottom-color: #b3453f;
+    border-bottom-color: #a84b43;
   }
 }
 </style>

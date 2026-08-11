@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { downloadReportPdf } from '@/api/reportApi'
+import { Download, Info } from '@lucide/vue'
 
 const router = useRouter()
 const downloading = ref(false)
@@ -33,7 +34,7 @@ async function download() {
     <p class="panel-sub">지금까지 고르신 내용을 모아 보고서로 만들어 드려요.</p>
 
     <p class="notice">
-      <span aria-hidden="true">ⓘ</span>
+      <Info :size="19" class="notice-icon" aria-hidden="true" />
       <span>
         <b>보고서는 누르실 때마다 최신 내용으로 새로 만들어져요.</b><br />
         받으신 파일은 따로 저장해 두셔야 해요.
@@ -48,7 +49,7 @@ async function download() {
       </span>
       <span class="tag">금융상품</span>
       <button type="button" class="line-btn" :disabled="downloading" @click="download">
-        {{ downloading ? '만드는 중…' : '↓ 내려받기' }}
+        <Download :size="16" aria-hidden="true" />{{ downloading ? '만드는 중…' : '내려받기' }}
       </button>
     </div>
 
@@ -67,8 +68,13 @@ async function download() {
 .panel-sub {
   margin: -6px 0 20px;
   font-size: 17px;
-  color: #6b6660;
+  color: #77736b;
   word-break: keep-all;
+}
+
+.notice-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .notice {
@@ -76,8 +82,8 @@ async function download() {
   gap: 10px;
   padding: 18px 20px;
   margin: 0 0 22px;
-  border-radius: 12px;
-  background: #fdf6e3;
+  border-radius: 9px;
+  background: #fff4cc;
   font-size: 16px;
   line-height: 1.6;
   color: #6b5a1e;
@@ -89,8 +95,14 @@ async function download() {
   align-items: center;
   gap: 16px;
   padding: 20px 4px;
-  border-top: 1px solid #f0ece2;
-  border-bottom: 1px solid #f0ece2;
+  border-top: 1px solid #e9e6df;
+  border-bottom: 1px solid #e9e6df;
+}
+
+.report-row .line-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .pdf-mark {
@@ -99,7 +111,7 @@ async function download() {
   width: 46px;
   height: 46px;
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #eaf3ea;
   color: #3f7a4a;
   font-size: 13px;
@@ -116,12 +128,12 @@ async function download() {
 .report-title {
   font-size: 18px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: #545045;
 }
 
 .report-desc {
   font-size: 15px;
-  color: #8a857d;
+  color: #918b80;
   word-break: keep-all;
 }
 
@@ -152,6 +164,7 @@ async function download() {
 
   .report-row .line-btn {
     width: 100%;
+    justify-content: center;
   }
 }
 </style>
