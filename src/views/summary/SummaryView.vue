@@ -980,4 +980,31 @@ a.step-chip {
   outline: 3px solid var(--text-dark);
   outline-offset: 2px;
 }
+
+/*
+ * 좁은 화면 보정.
+ * 가로로 붙어 있던 것을 아래로 내린다. 억지로 붙여 두면 칸이 좁아져
+ * 금액과 제목이 한 글자씩 세로로 쌓인다.
+ */
+@media (max-width: 720px) {
+  .summary-page,
+  .page,
+  .content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  [class*="grid"] {
+    grid-template-columns: 1fr;
+  }
+
+  [class*="row"],
+  [class*="actions"] {
+    flex-wrap: wrap;
+  }
+
+  h1, h2 {
+    word-break: keep-all;
+  }
+}
 </style>
