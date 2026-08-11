@@ -21,6 +21,7 @@ export const PATHS = Object.freeze({
   financeRecommendationFavorites: '/recommendation/favorites',
   financeProductDetail: '/recommendation/product/:productType',
   summary: '/summary',
+  automationAdmin: '/admin/automation',
   legacyMain: '/main',
   legacyRecommendedProperty: '/process/recommended',
 })
