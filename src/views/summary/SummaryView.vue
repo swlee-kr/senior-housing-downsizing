@@ -164,10 +164,10 @@
 
       <h2 class="steps-heading">보고서 받기</h2>
       <div class="action-cards">
-        <button class="action-card">
-          <span class="action-icon">🔊</span>
-          <strong>보고서 요약 듣기</strong>
-          <span class="action-sub">1분 음성 요약</span>
+        <button class="action-card" @click="toggleNarration">
+          <span class="action-icon">{{ speech === 'speaking' ? '⏹️' : '🔊' }}</span>
+          <strong>{{ NARRATION_LABEL[speech] }}</strong>
+          <span class="action-sub">AI가 보고서를 읽고 1분으로 정리해 들려줘요</span>
         </button>
         <button class="action-card primary" :disabled="isPdfLoading" @click="downloadPdf">
           <span class="action-icon">📄</span>
@@ -182,8 +182,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { downloadReportPdf } from '@/api/reportApi'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { downloadReportPdf, fetchReportNarration } from '@/api/reportApi'
 import { getFavoriteProperties } from '@/api/favoriteApi'
 import { PATHS } from '@/router/paths'
 import { useRecommendationStore } from '@/stores/recommendation'
@@ -278,6 +278,15 @@ const COMPLETED_STEPS = [
 const showPropertyDetail = ref(false)
 const showExpenseDetail = ref(false)
 const isPdfLoading = ref(false)
+
+const NARRATION_LABEL = {
+  idle: '보고서 요약 듣기',
+  loading: '요약 만드는 중…',
+  speaking: '그만 듣기',
+}
+const speech = ref('idle')
+// 한 번 받은 요약은 들고 있는다. 다시 누를 때마다 AI를 부르면 같은 계획에 돈만 더 쓴다.
+const narration = ref('')
 
 // 포트폴리오 배분: DB에 저장된 관심상품 배분(금액/비율)을 조회해서 구성
 const portfolioItems = ref([])
@@ -384,6 +393,58 @@ function formatKRW(value) {
 function dotColor(item) {
   return periodByCode(item?.periodCode).css
 }
+
+/**
+ * 요약 듣기 / 그만 듣기.
+ *
+ * 읽는 건 브라우저 내장 음성 합성(Web Speech API)이다. 서버는 문장까지만 만든다 —
+ * 음성 파일을 만들어 내려보내면 그만큼 기다려야 하고, 되감기도 못 한다.
+ */
+async function toggleNarration() {
+  if (speech.value === 'speaking') return stopNarration()
+  if (speech.value === 'loading') return
+
+  if (!window.speechSynthesis) {
+    window.alert('이 브라우저는 음성 읽기를 지원하지 않아요. PDF로 받아 보실 수 있어요.')
+    return
+  }
+
+  speech.value = 'loading'
+  try {
+    if (!narration.value) narration.value = await fetchReportNarration()
+    if (!narration.value) {
+      speech.value = 'idle'
+      window.alert('음성 요약을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+      return
+    }
+    speak(narration.value)
+  } catch (error) {
+    console.error('음성 요약 실패', error)
+    speech.value = 'idle'
+    window.alert(`음성 요약을 만들지 못했어요.\n\n${error?.response?.data?.message ?? error.message}`)
+  }
+}
+
+function speak(text) {
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'ko-KR'
+  // 기본 속도는 60~70대가 따라가기에 빠르다. 숫자가 섞인 문장이라 더 그렇다.
+  utterance.rate = 0.95
+  utterance.onend = () => (speech.value = 'idle')
+  utterance.onerror = () => (speech.value = 'idle')
+  // 앞서 넣은 게 남아 있으면 새 문장이 뒤에 붙어 두 번 읽힌다.
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(utterance)
+  speech.value = 'speaking'
+}
+
+/** speechSynthesis 는 화면이 아니라 브라우저에 붙어 있다. 안 끄면 다른 화면에서도 계속 말한다. */
+function stopNarration() {
+  window.speechSynthesis?.cancel()
+  speech.value = 'idle'
+}
+
+onUnmounted(stopNarration)
 
 async function downloadPdf() {
   isPdfLoading.value = true
