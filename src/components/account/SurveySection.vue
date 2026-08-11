@@ -70,6 +70,7 @@ const surveys = computed(() => {
       regions: Array.isArray(snapshot.desiredRegions) ? snapshot.desiredRegions : [],
       area: min && max ? `${min}~${max}평` : null,
       budget: formatMoney(snapshot.maxPurchaseBudgetAmount),
+      pickedHouse: row.progress?.selectedHouseName ?? null,
     }
   })
 })
@@ -127,8 +128,8 @@ function stageDetail(progress) {
   if (progress.recommendedCount) parts.push(`추천 ${progress.recommendedCount}곳`)
   if (progress.favoriteCount) {
     parts.push(
-      progress.selectedCount
-        ? `${progress.favoriteCount}곳 담아 ${progress.selectedCount}곳 선택`
+      progress.selectedHouseName
+        ? `${progress.favoriteCount}곳 중 ${progress.selectedHouseName} 선택`
         : `${progress.favoriteCount}곳 담음`,
     )
   }
@@ -141,9 +142,13 @@ function stageDetail(progress) {
 const current = computed(() => surveys.value[0] ?? null)
 const pastSurveys = computed(() => surveys.value.slice(1))
 
-const pickedCount = computed(
-  () => favorites.value.filter((item) => item.selected === 'Y' || item.selected === true).length,
+const picked = computed(() =>
+  favorites.value.filter((item) => item.selected === 'Y' || item.selected === true),
 )
+const pickedCount = computed(() => picked.value.length)
+
+/** 최종으로 고른 아파트. 이름이 있으면 개수보다 이게 알고 싶은 것이다. */
+const pickedName = computed(() => picked.value[0]?.houseName ?? null)
 
 /** 만기 사다리에서 금액을 채운 상품. 금융상품 관리를 마쳤는지 가리는 자취다. */
 const allocatedCount = computed(
@@ -175,7 +180,9 @@ const flow = computed(() => {
     survey: current.value?.date ?? '',
     recommend: done.recommend ? '받았어요' : '',
     favorite: favorites.value.length
-      ? `${favorites.value.length}곳 담음${pickedCount.value ? ` · ${pickedCount.value}곳 선택` : ''}`
+      ? pickedName.value
+        ? `${pickedName.value} 선택 · ${favorites.value.length}곳 중에서`
+        : `${favorites.value.length}곳 담음`
       : '',
     'finance-recommend': products.value.length ? `${products.value.length}개 담음` : '',
     'finance-manage': allocatedCount.value ? `${allocatedCount.value}개 배분함` : '',
@@ -321,6 +328,10 @@ onMounted(async () => {
               <template v-if="survey.budget">
                 <dt>살 수 있는 돈</dt>
                 <dd class="strong">{{ survey.budget }}</dd>
+              </template>
+              <template v-if="survey.pickedHouse">
+                <dt>고른 집</dt>
+                <dd class="picked">{{ survey.pickedHouse }}</dd>
               </template>
             </dl>
 
@@ -547,6 +558,11 @@ onMounted(async () => {
 .survey-facts dd.strong {
   color: #a27617;
   font-size: 18px;
+}
+
+.survey-facts dd.picked {
+  color: #545045;
+  font-weight: 800;
 }
 
 .survey-card .fill-btn {
