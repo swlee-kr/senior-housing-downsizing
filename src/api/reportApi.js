@@ -13,6 +13,13 @@ import { http } from '@/api/http'
 export async function downloadReportPdf(fallbackName = '홀가분_다운사이징보고서.pdf') {
   const res = await http.get('/api/reports/pdf', { responseType: 'blob' })
 
+  // 실패도 200 으로 온다 — 서버가 거래를 끊지 않고 사유를 본문에 싣는다.
+  // 성공은 application/pdf, 실패는 application/json 이라 타입만 보면 갈라진다.
+  if (res.data.type?.includes('application/json')) {
+    const { errorCode, message } = JSON.parse(await res.data.text())
+    throw Object.assign(new Error(message), { errorCode })
+  }
+
   // link.download 이 서버 헤더를 덮어쓴다. 이름을 두 곳에서 정하면 어긋나므로
   // 서버가 보낸 이름을 그대로 쓴다. 날짜·시각이 붙어 있어 겹치지 않는다.
   const url = URL.createObjectURL(res.data)
@@ -46,5 +53,9 @@ function fileNameFrom(disposition) {
  */
 export async function fetchReportNarration() {
   const { data } = await http.get('/api/reports/narration')
+  // PDF 와 같다 — 실패도 200 + JSON 으로 온다. 사유를 안 꺼내면 "잠시 뒤에 다시" 만 남는다.
+  if (data?.errorCode) {
+    throw Object.assign(new Error(data.message), { errorCode: data.errorCode })
+  }
   return data?.summary ?? ''
 }
