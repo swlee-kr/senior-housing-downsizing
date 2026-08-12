@@ -25,24 +25,25 @@ describe('AutomationAdminView', () => {
     vi.clearAllMocks()
   })
 
-  it('shows the full flow and individual fixed actions', async () => {
+  it('shows operational KPIs and stage status instead of the pipeline diagram', async () => {
     const wrapper = mount(AutomationAdminView)
     await flushPromises()
 
     expect(wrapper.get('h1').text()).toBe('자동화 관리')
-    expect(wrapper.get('[data-action="full"]').text()).toContain('전체 자동화 실행')
-    expect(wrapper.get('[data-action="full"]').findAll('svg')).toHaveLength(1)
+    expect(wrapper.get('.stage-status-panel [data-action="full"]').text()).toContain('전체 자동화 실행')
+    expect(wrapper.get('.stage-status-panel [data-action="full"]').findAll('svg')).toHaveLength(1)
+    expect(wrapper.find('.automation-controls [data-action="full"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-action]')).toHaveLength(7)
-    expect(wrapper.text()).toContain('데이터 적재')
-    expect(wrapper.text()).toContain('모델 학습')
-    expect(wrapper.text()).toContain('추천 생성')
-    expect(wrapper.findAll('[data-pipeline-node]')).toHaveLength(6)
-    expect(wrapper.text()).toContain('설문 · 관심 · 선택')
-    expect(wrapper.text()).toContain('BigQuery 분석 저장소')
-    expect(wrapper.text()).toContain('Spring 추천 API')
-    expect(wrapper.text()).toContain('선택 결과가 다시 이력으로 쌓임')
-    expect(wrapper.text()).toContain('신규 금융상품 추천 검증')
-    expect(wrapper.text()).not.toContain('가상 상품')
+    expect(wrapper.findAll('[data-kpi]')).toHaveLength(4)
+    expect(wrapper.findAll('[data-stage-row]')).toHaveLength(3)
+    expect(wrapper.text()).toContain('최근 성공률')
+    expect(wrapper.text()).toContain('마지막 완료')
+    expect(wrapper.text()).toContain('단계별 작업 현황')
+    expect(wrapper.text()).toContain('다음 실행')
+    expect(wrapper.findAll('[data-pipeline-node]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('선택 결과가 다시 이력으로 쌓임')
+    expect(wrapper.get('.page-heading [data-action="demo"]').text()).toContain('신규 상품 등록')
+    expect(wrapper.find('.demo-launcher').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -132,6 +133,7 @@ describe('AutomationAdminView', () => {
           scenario: { totalHistoryCount: 12 },
           segment: {
             assetBand: '1억~4억원',
+            persona: '안전 중시형',
             preference: '낮은 위험 · 단기',
             sampleSize: 12,
           },
@@ -146,6 +148,44 @@ describe('AutomationAdminView', () => {
               '비슷한 자산군이 선호한 상품 유형과 일치',
             ],
           },
+          segmentComparisons: [
+            {
+              assetBand: '1억원 미만',
+              persona: '유동성 중시형',
+              safetyLevel: 'LOW',
+              horizon: 'SHORT',
+              sampleSize: 12,
+              productTypePreferenceRate: 66.7,
+              newProductRank: 2,
+              scoreDelta: 0.012,
+              promoted: false,
+              isBestMatch: false,
+            },
+            {
+              assetBand: '1억~4억원',
+              persona: '안전 중시형',
+              safetyLevel: 'LOW',
+              horizon: 'SHORT',
+              sampleSize: 12,
+              productTypePreferenceRate: 100,
+              newProductRank: 1,
+              scoreDelta: 0.03,
+              promoted: true,
+              isBestMatch: true,
+            },
+            {
+              assetBand: '4억원 이상',
+              persona: '균형 투자형',
+              safetyLevel: 'LOW',
+              horizon: 'SHORT',
+              sampleSize: 12,
+              productTypePreferenceRate: 75,
+              newProductRank: 2,
+              scoreDelta: 0.018,
+              promoted: false,
+              isBestMatch: false,
+            },
+          ],
           recommendations: [{
             rank: 1,
             productName: '든든플러스 정기예금',
@@ -154,6 +194,7 @@ describe('AutomationAdminView', () => {
             historyShare: 66.7,
             finalScore: 0.91,
             isNewProduct: true,
+            segmentPreferenceScore: 66.7,
             reasonCodes: ['RISK_WITHIN_LIMIT', 'SEGMENT_PREFERENCE_MATCH'],
           }],
         },
@@ -163,13 +204,59 @@ describe('AutomationAdminView', () => {
     const wrapper = mount(AutomationAdminView)
     await flushPromises()
 
-    expect(wrapper.get('[data-demo-result]').text()).toContain('선택 이력 0건')
+    expect(wrapper.get('[data-segment-comparison]').text()).toContain('전체 자산군 비교')
+    expect(wrapper.findAll('[data-segment-result]')).toHaveLength(3)
     expect(wrapper.get('[data-demo-result]').text()).toContain('든든플러스 정기예금')
     expect(wrapper.get('[data-demo-result]').text()).toContain('기존 1위보다 추천 적합도가 높습니다')
     expect(wrapper.get('[data-demo-result]').text()).toContain('1억~4억원')
-    expect(wrapper.get('[data-demo-result]').text()).toContain('유사 자산군 선호 반영')
-    expect(wrapper.get('[data-demo-result]').text()).toContain('분석 반영 이력')
-    expect(wrapper.get('[data-demo-result]').text()).not.toContain('가상 이력')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('안전 중시형')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('1억원 미만')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('4억원 이상')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('분석 표본')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('상품 유형 선택률')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('가장 적합')
+    expect(wrapper.get('[data-demo-result]').text()).toContain('추천 대상에 포함된 이유')
+    expect(wrapper.get('[data-demo-result]').text()).not.toContain('신규 고객 추천 결과')
+    expect(wrapper.get('[data-demo-result]').text()).not.toContain('선택 이력 0건')
+    wrapper.unmount()
+  })
+
+  it('surfaces the latest failed task and filters recent executions', async () => {
+    fetchTasks.mockResolvedValue({
+      current: null,
+      recent: [
+        {
+          taskId: 'failed-1',
+          action: 'ingest',
+          state: 'failed',
+          startedAt: '2026-08-11T00:00:00+00:00',
+          finishedAt: '2026-08-11T00:00:05+00:00',
+          exitCode: 1,
+        },
+        {
+          taskId: 'success-1',
+          action: 'predict',
+          state: 'succeeded',
+          startedAt: '2026-08-10T00:00:00+00:00',
+          finishedAt: '2026-08-10T00:00:03+00:00',
+          exitCode: 0,
+        },
+      ],
+    })
+    fetchTaskLogs.mockResolvedValue({
+      text: 'error: BigQuery connection failed\n',
+      nextOffset: 34,
+      complete: true,
+    })
+
+    const wrapper = mount(AutomationAdminView)
+    await flushPromises()
+
+    expect(wrapper.get('[data-alerts]').text()).toContain('확인이 필요한 작업')
+    expect(wrapper.get('[data-alerts]').text()).toContain('BigQuery connection failed')
+    await wrapper.get('[data-history-filter="failed"]').trigger('click')
+    expect(wrapper.findAll('[data-history-item]')).toHaveLength(1)
+    expect(wrapper.get('[data-history-item]').text()).toContain('데이터 적재')
     wrapper.unmount()
   })
 })

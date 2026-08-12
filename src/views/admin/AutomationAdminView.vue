@@ -3,27 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Activity,
   ArrowRight,
-  BarChart3,
   Boxes,
   BrainCircuit,
   CheckCircle2,
   CircleAlert,
   Clock3,
-  Cloud,
   Database,
   Landmark,
   LoaderCircle,
-  Monitor,
   PackagePlus,
   Percent,
   Play,
   RefreshCw,
-  RotateCcw,
-  Server,
-  ShieldCheck,
   Sparkles,
   TerminalSquare,
-  UserRound,
   UsersRound,
   X,
   XCircle,
@@ -44,64 +37,20 @@ const actions = [
 ]
 const demoAction = {
   key: 'demo',
-  label: '신규 금융상품 추천 검증',
-  detail: '신규 상품 · 신규 고객 추천',
+  label: '신규 상품 자산군 매칭',
+  detail: '상품 조건 · 고객군 적합도 비교',
   icon: PackagePlus,
 }
-const pipelineNodes = [
-  {
-    key: 'behavior',
-    step: '01',
-    title: '서비스 이용',
-    detail: '설문 · 관심 · 선택',
-    caption: '사용자의 조건과 취향이 만들어짐',
-    transfer: '실시간 저장',
-    icon: UserRound,
-  },
-  {
-    key: 'mysql',
-    step: '02',
-    title: 'MySQL 이력 DB',
-    detail: '설문·매물·금융상품 이력',
-    caption: '분석할 원본 데이터가 누적됨',
-    transfer: '매일 02:00',
-    icon: Database,
-  },
-  {
-    key: 'bigquery',
-    step: '03',
-    title: 'BigQuery 분석 저장소',
-    detail: '정합성 검사 · 분석 View',
-    caption: '분석하기 좋은 형태로 정리됨',
-    transfer: '분석·학습',
-    icon: Cloud,
-  },
-  {
-    key: 'analysis',
-    step: '04',
-    title: '분석과 추천 계산',
-    detail: 'Looker Studio · 추천 모델',
-    caption: '인기·유사 사용자·상품 조건을 계산',
-    transfer: '위험도 검증',
-    icon: BarChart3,
-  },
-  {
-    key: 'api',
-    step: '05',
-    title: '추천 결과 제공',
-    detail: 'Spring 추천 API',
-    caption: '검증된 추천 결과를 서비스가 조회',
-    transfer: '화면 반영',
-    icon: Server,
-  },
-  {
-    key: 'service',
-    step: '06',
-    title: '사용자 서비스',
-    detail: '맞춤 금융상품 추천',
-    caption: '사용자에게 추천 순위와 이유를 표시',
-    icon: Monitor,
-  },
+const monitoredStages = [
+  { key: 'ingest', label: '데이터 적재', detail: 'MySQL → BigQuery', nextRun: '매일 02:00', icon: Database },
+  { key: 'train', label: '모델 학습', detail: '후보 모델 평가 및 적용', nextRun: '매주 일요일 03:00', icon: BrainCircuit },
+  { key: 'predict', label: '추천 생성', detail: '사용자별 추천 결과 저장', nextRun: '모델 학습 완료 후', icon: Sparkles },
+]
+const historyFilters = [
+  { key: 'all', label: '전체' },
+  { key: 'succeeded', label: '성공' },
+  { key: 'failed', label: '실패' },
+  { key: 'running', label: '진행 중' },
 ]
 
 const actionLabels = Object.fromEntries([
@@ -110,6 +59,7 @@ const actionLabels = Object.fromEntries([
   [demoAction.key, demoAction.label],
 ])
 const stateLabels = {
+  idle: '기록 없음',
   queued: '실행 대기',
   running: '실행 중',
   succeeded: '성공',
@@ -126,6 +76,9 @@ const starting = ref(false)
 const errorMessage = ref('')
 const showProductForm = ref(false)
 const productFormError = ref('')
+const historyFilter = ref('all')
+const failureLogSnippet = ref('')
+const failureTaskId = ref(null)
 const newProduct = ref({
   institutionName: '',
   productName: '',
@@ -152,6 +105,35 @@ const statusTitle = computed(() => {
 const demoResult = computed(() => recentTasks.value.find(
   (task) => task.action === 'demo' && task.state === 'succeeded' && task.result,
 )?.result || null)
+const operationalTasks = computed(() => recentTasks.value.filter((task) => task.action !== 'demo'))
+const completedOperationalTasks = computed(() => operationalTasks.value.filter(
+  (task) => ['succeeded', 'failed'].includes(task.state),
+))
+const recentSuccessRate = computed(() => {
+  if (completedOperationalTasks.value.length === 0) return null
+  const succeeded = completedOperationalTasks.value.filter((task) => task.state === 'succeeded').length
+  return Math.round((succeeded / completedOperationalTasks.value.length) * 100)
+})
+const lastCompletedTask = computed(() => completedOperationalTasks.value.find((task) => task.finishedAt) || null)
+const latestFailure = computed(() => operationalTasks.value.find((task) => task.state === 'failed') || null)
+const filteredTasks = computed(() => {
+  if (historyFilter.value === 'all') return recentTasks.value
+  if (historyFilter.value === 'running') {
+    return recentTasks.value.filter((task) => ['queued', 'running'].includes(task.state))
+  }
+  return recentTasks.value.filter((task) => task.state === historyFilter.value)
+})
+const stageRows = computed(() => monitoredStages.map((stage) => {
+  const task = [currentTask.value, ...recentTasks.value]
+    .filter(Boolean)
+    .find((item) => item.action === stage.key)
+  return { ...stage, task, state: task?.state || 'idle' }
+}))
+const targetRecommendation = computed(() => demoResult.value?.recommendations?.find(
+  (recommendation) => recommendation.isNewProduct,
+) || demoResult.value?.recommendations?.[0] || null)
+const segmentPreferenceRate = computed(() => targetRecommendation.value?.segmentPreferenceScore ?? null)
+const segmentComparisons = computed(() => demoResult.value?.segmentComparisons || [])
 
 const reasonLabels = {
   RISK_WITHIN_LIMIT: '위험도 기준 충족',
@@ -186,11 +168,22 @@ function formatDelta(value, digits = 2) {
   return `${number > 0 ? '+' : ''}${number.toFixed(digits)}`
 }
 
+function segmentStatusLabel(segment) {
+  if (segment.isBestMatch) return '가장 적합'
+  if (segment.promoted) return '추천 반영'
+  return segment.newProductRank ? '추천 후보' : '반영 제외'
+}
+
 function stateIcon(state) {
   if (state === 'succeeded') return CheckCircle2
   if (state === 'failed') return XCircle
   if (state === 'running' || state === 'queued') return LoaderCircle
   return Clock3
+}
+
+function extractLogSnippet(text) {
+  const lines = String(text || '').trim().split('\n').filter(Boolean)
+  return lines.slice(-2).join(' · ').replace(/^error:\s*/i, '').slice(0, 180)
 }
 
 async function refreshTasks() {
@@ -200,6 +193,18 @@ async function refreshTasks() {
     recentTasks.value = payload.recent || []
     const logTask = payload.current || payload.recent?.[0]
     if (logTask) await refreshLogs(logTask.taskId)
+    const failedTask = payload.recent?.find((task) => task.state === 'failed')
+    if (!failedTask) {
+      failureTaskId.value = null
+      failureLogSnippet.value = ''
+    } else if (failedTask.taskId === selectedTaskId.value) {
+      failureTaskId.value = failedTask.taskId
+      failureLogSnippet.value = extractLogSnippet(logText.value)
+    } else if (failureTaskId.value !== failedTask.taskId) {
+      const failureLog = await fetchTaskLogs(failedTask.taskId, 0)
+      failureTaskId.value = failedTask.taskId
+      failureLogSnippet.value = extractLogSnippet(failureLog.text)
+    }
     errorMessage.value = ''
   } catch (error) {
     errorMessage.value = '로컬 자동화 서버에 연결할 수 없습니다.'
@@ -296,6 +301,19 @@ function formatDate(value) {
   }).format(new Date(value))
 }
 
+function formatDuration(task) {
+  if (!task?.startedAt) return '-'
+  const end = task.finishedAt ? new Date(task.finishedAt) : new Date()
+  const seconds = Math.max(0, Math.round((end - new Date(task.startedAt)) / 1000))
+  if (seconds < 60) return `${seconds}초`
+  const minutes = Math.floor(seconds / 60)
+  return `${minutes}분 ${seconds % 60}초`
+}
+
+async function selectTask(task) {
+  await refreshLogs(task.taskId)
+}
+
 onMounted(async () => {
   await refreshTasks()
   pollTimer = window.setInterval(refreshTasks, 1500)
@@ -328,11 +346,23 @@ onBeforeUnmount(() => {
           <p class="eyebrow">관리자 · 데이터 파이프라인</p>
           <h1>자동화 관리</h1>
         </div>
-        <div class="heading-status">
-          <span>상태 {{ pageStateLabel }}</span>
-          <button class="icon-button" type="button" title="상태 새로고침" :disabled="loading" @click="refreshTasks">
-            <RefreshCw :size="18" :class="{ spin: loading }" />
+        <div class="heading-tools">
+          <button
+            class="product-register-button"
+            data-action="demo"
+            type="button"
+            :disabled="isBusy || starting"
+            @click="openProductForm"
+          >
+            <PackagePlus :size="16" />
+            신규 상품 등록
           </button>
+          <div class="heading-status">
+            <span>상태 {{ pageStateLabel }}</span>
+            <button class="icon-button" type="button" title="상태 새로고침" :disabled="loading" @click="refreshTasks">
+              <RefreshCw :size="18" :class="{ spin: loading }" />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -341,97 +371,118 @@ onBeforeUnmount(() => {
         <span>{{ errorMessage }}</span>
       </div>
 
-      <section class="pipeline-card" :class="`state-${pageState}`">
-        <div class="pipeline-summary">
-          <div class="status-summary">
-            <div class="status-icon">
-              <component :is="stateIcon(pageState)" :size="27" :class="{ spin: isBusy }" />
-            </div>
+      <section class="operations-overview" :class="`state-${pageState}`">
+        <div class="kpi-grid" aria-label="자동화 핵심 현황">
+          <article class="kpi-card" data-kpi>
+            <span class="kpi-icon"><component :is="stateIcon(pageState)" :size="20" :class="{ spin: isBusy }" /></span>
             <div>
-              <span class="summary-label">현재 상태</span>
-              <h2>{{ statusTitle }}</h2>
+              <span>전체 상태</span>
+              <strong>{{ statusTitle }}</strong>
             </div>
-          </div>
-          <div v-if="displayTask" data-current-task class="current-task">
-            <span>{{ actionLabels[displayTask.action] }}</span>
-            <time>{{ formatDate(displayTask.startedAt || displayTask.createdAt) }}</time>
-          </div>
-          <div v-else class="current-task is-empty">아직 실행 기록이 없어요</div>
+          </article>
+          <article class="kpi-card" data-kpi>
+            <span class="kpi-icon"><Activity :size="20" /></span>
+            <div>
+              <span>현재 실행 작업</span>
+              <strong data-current-task>{{ currentTask ? actionLabels[currentTask.action] : '실행 중인 작업 없음' }}</strong>
+              <small v-if="currentTask">{{ formatDuration(currentTask) }} 경과</small>
+            </div>
+          </article>
+          <article class="kpi-card" data-kpi>
+            <span class="kpi-icon"><CheckCircle2 :size="20" /></span>
+            <div>
+              <span>최근 성공률</span>
+              <strong>{{ recentSuccessRate === null ? '기록 없음' : `${recentSuccessRate}%` }}</strong>
+              <small>완료 작업 {{ completedOperationalTasks.length }}건 기준</small>
+            </div>
+          </article>
+          <article class="kpi-card" data-kpi>
+            <span class="kpi-icon"><Clock3 :size="20" /></span>
+            <div>
+              <span>마지막 완료</span>
+              <strong>{{ lastCompletedTask ? actionLabels[lastCompletedTask.action] : '기록 없음' }}</strong>
+              <small>{{ lastCompletedTask ? formatDate(lastCompletedTask.finishedAt) : '완료된 작업이 없습니다' }}</small>
+            </div>
+          </article>
         </div>
 
-        <div class="pipeline-visual" aria-label="추천 데이터 순환 구조">
-          <div class="pipeline-track">
-            <template v-for="(node, index) in pipelineNodes" :key="node.key">
-              <article class="pipeline-node" data-pipeline-node>
-                <div class="pipeline-node-topline">
-                  <span class="pipeline-node-step">{{ node.step }}</span>
-                  <span class="pipeline-node-icon"><component :is="node.icon" :size="21" /></span>
-                </div>
-                <strong>{{ node.title }}</strong>
-                <span class="pipeline-node-detail">{{ node.detail }}</span>
-                <p>{{ node.caption }}</p>
-              </article>
-              <div v-if="index < pipelineNodes.length - 1" class="pipeline-connector">
-                <span>{{ node.transfer }}</span>
-                <ArrowRight :size="20" />
-              </div>
-            </template>
-          </div>
-
-          <div class="feedback-loop">
-            <RotateCcw :size="18" />
-            <div>
-              <strong>선택 결과가 다시 이력으로 쌓임</strong>
-              <span>다음 적재와 추천에 반영되어 사용 이력이 많아질수록 추천 근거가 좋아집니다.</span>
-            </div>
-          </div>
-
-          <div class="service-impact-row" aria-label="서비스에 미치는 영향">
-            <div><BarChart3 :size="17" /><span><strong>관리자</strong> 인기 상품과 사용자 경향 확인</span></div>
-            <div><ShieldCheck :size="17" /><span><strong>추천 시스템</strong> 위험도와 기간을 지킨 추천 생성</span></div>
-            <div><Sparkles :size="17" /><span><strong>사용자</strong> 이력이 없어도 인기 상품부터 확인</span></div>
-          </div>
-        </div>
-
-        <button
-          class="primary-action"
-          data-action="full"
-          type="button"
-          :disabled="isBusy || starting"
-          @click="runAction('full')"
-        >
-          <LoaderCircle v-if="starting" :size="19" class="spin" />
-          <Play v-else :size="19" fill="currentColor" />
-          전체 자동화 실행
-        </button>
-      </section>
-
-      <section class="demo-launcher">
-        <div class="demo-launcher-copy">
-          <span class="demo-launcher-icon"><PackagePlus :size="22" /></span>
+        <section v-if="latestFailure" class="incident-alert" data-alerts role="alert">
+          <span class="incident-icon"><CircleAlert :size="20" /></span>
           <div>
-            <span class="demo-kicker">신규 상품 반영</span>
-            <h2>{{ demoAction.label }}</h2>
-            <p>새로 등록된 상품이 기존 선택 이력을 기준으로 신규 고객에게 어떻게 추천되는지 확인합니다.</p>
+            <strong>확인이 필요한 작업</strong>
+            <p>{{ actionLabels[latestFailure.action] }} 실패 · {{ failureLogSnippet || `종료 코드 ${latestFailure.exitCode ?? '-'}` }}</p>
           </div>
-        </div>
-        <button
-          class="demo-run-button"
-          data-action="demo"
-          type="button"
-          :disabled="isBusy || starting"
-          @click="openProductForm"
-        >
-          <PackagePlus :size="17" />
-          신규 상품 등록
-        </button>
+          <button type="button" @click="selectTask(latestFailure)">로그 보기</button>
+        </section>
+
+        <section class="stage-status-panel">
+          <div class="operations-heading">
+            <div>
+              <h2>단계별 작업 현황</h2>
+              <p>데이터 적재부터 추천 생성까지 최근 실행 상태를 확인합니다.</p>
+            </div>
+            <div class="stage-heading-actions">
+              <span class="live-chip"><span /> 실시간 갱신</span>
+              <button
+                class="full-run-button"
+                data-action="full"
+                type="button"
+                :disabled="isBusy || starting"
+                @click="runAction('full')"
+              >
+                <LoaderCircle v-if="starting" :size="16" class="spin" />
+                <Play v-else :size="16" fill="currentColor" />
+                전체 자동화 실행
+              </button>
+            </div>
+          </div>
+          <div class="stage-table" role="table" aria-label="단계별 작업 현황">
+            <div class="stage-table-head" role="row">
+              <span>작업</span><span>상태</span><span>최근 실행</span><span>소요 시간</span><span>다음 실행</span>
+            </div>
+            <article v-for="stage in stageRows" :key="stage.key" class="stage-row" data-stage-row role="row">
+              <div class="stage-name">
+                <span><component :is="stage.icon" :size="18" /></span>
+                <div><strong>{{ stage.label }}</strong><small>{{ stage.detail }}</small></div>
+              </div>
+              <span class="state-chip" :class="`state-${stage.state}`">{{ stateLabels[stage.state] }}</span>
+              <time>{{ stage.task ? formatDate(stage.task.startedAt || stage.task.createdAt) : '-' }}</time>
+              <span>{{ stage.task ? formatDuration(stage.task) : '-' }}</span>
+              <strong class="next-run">{{ stage.nextRun }}</strong>
+            </article>
+          </div>
+        </section>
+
+        <section class="automation-controls">
+          <div class="operations-heading compact">
+            <div>
+              <h2>자동화 실행</h2>
+              <p>필요한 단계만 선택해 개별 실행합니다.</p>
+            </div>
+          </div>
+          <div class="control-grid">
+            <button
+              v-for="action in actions"
+              :key="action.key"
+              class="control-button"
+              :data-action="action.key"
+              type="button"
+              :disabled="isBusy || starting"
+              @click="runAction(action.key)"
+            >
+              <span><component :is="action.icon" :size="18" /></span>
+              <span><strong>{{ action.label }}</strong><small>{{ action.detail }}</small></span>
+              <Play :size="14" fill="currentColor" />
+            </button>
+          </div>
+        </section>
       </section>
 
       <section v-if="demoResult" class="demo-result-section" data-demo-result>
         <div class="demo-result-heading">
           <div>
-            <span class="demo-kicker">최근 상품 반영 결과</span>
-            <h2>신규 고객 추천 결과</h2>
+            <span class="demo-kicker">최근 자산군 매칭 결과</span>
+            <h2>자산 고객군별 추천 결과</h2>
           </div>
           <span class="verification-chip"><CheckCircle2 :size="15" /> 추천 반영 완료</span>
         </div>
@@ -450,7 +501,7 @@ onBeforeUnmount(() => {
                   ? '기존 1위보다 추천 적합도가 높습니다'
                   : '현재 1위 상품의 추천 우선순위를 유지합니다' }}
               </h3>
-              <p>{{ demoResult.segment.assetBand }} 유사 고객군의 선택 경향과 상품 조건을 함께 비교했습니다.</p>
+              <p>{{ demoResult.segment.assetBand }} 자산 고객군의 위험 선호와 운용 기간, 상품 선택 경향을 함께 비교했습니다.</p>
             </div>
           </div>
 
@@ -479,38 +530,70 @@ onBeforeUnmount(() => {
               <span>추천 점수 차이</span>
               <strong>{{ formatDelta(demoResult.comparison.scoreDelta, 4) }}</strong>
             </div>
+            <strong class="reason-heading">추천 대상에 포함된 이유</strong>
             <ul>
               <li v-for="reason in demoResult.comparison.reasons" :key="reason">{{ reason }}</li>
             </ul>
           </div>
         </article>
 
-        <div class="demo-context">
-          <div>
-            <span>고객 구분</span>
-            <strong>신규 고객</strong>
+        <section v-if="segmentComparisons.length" class="segment-comparison" data-segment-comparison>
+          <div class="segment-comparison-heading">
+            <span class="segment-comparison-icon"><UsersRound :size="21" /></span>
+            <div>
+              <span>추천 영향 범위</span>
+              <strong>전체 자산군 비교</strong>
+              <p>새 금융상품을 자산 범위별로 각각 평가한 결과입니다.</p>
+            </div>
           </div>
-          <div>
-            <span>상품 선택 이력</span>
-            <strong class="accent-value">선택 이력 {{ demoResult.user.choiceHistoryCount }}건</strong>
+          <div class="segment-result-grid">
+            <article
+              v-for="segment in segmentComparisons"
+              :key="segment.assetBand"
+              class="segment-result"
+              :class="{ 'is-best-match': segment.isBestMatch }"
+              data-segment-result
+            >
+              <div class="segment-result-topline">
+                <div>
+                  <span>자산 범위</span>
+                  <strong>{{ segment.assetBand }}</strong>
+                </div>
+                <span class="segment-status" :class="{ 'is-best': segment.isBestMatch }">
+                  {{ segmentStatusLabel(segment) }}
+                </span>
+              </div>
+              <p class="segment-persona">{{ segment.persona || '분류 정보 없음' }}</p>
+              <div class="segment-condition-row">
+                <span>{{ riskLabel(segment.safetyLevel) }} 위험</span>
+                <span>{{ horizonLabel(segment.horizon) }} 운용</span>
+              </div>
+              <div class="segment-result-metrics">
+                <div>
+                  <span>신상품 추천 순위</span>
+                  <strong>{{ segment.newProductRank ? `${segment.newProductRank}위` : '순위 외' }}</strong>
+                </div>
+                <div>
+                  <span>상품 유형 선택률</span>
+                  <strong>{{ formatFixed(segment.productTypePreferenceRate, 1) }}%</strong>
+                </div>
+                <div>
+                  <span>기존 1위 대비</span>
+                  <strong :class="{
+                    'is-positive': Number(segment.scoreDelta) > 0,
+                    'is-negative': Number(segment.scoreDelta) < 0,
+                  }">
+                    {{ formatDelta(segment.scoreDelta, 4) }}
+                  </strong>
+                </div>
+                <div>
+                  <span>분석 표본</span>
+                  <strong>{{ segment.sampleSize }}명</strong>
+                </div>
+              </div>
+            </article>
           </div>
-          <div>
-            <span>허용 위험도</span>
-            <strong>{{ riskLabel(demoResult.user.safetyLevel) }}</strong>
-          </div>
-          <div>
-            <span>추천 기간</span>
-            <strong>{{ horizonLabel(demoResult.user.horizon) }}</strong>
-          </div>
-          <div>
-            <span>비슷한 자산군</span>
-            <strong>{{ demoResult.segment?.assetBand || '-' }}</strong>
-          </div>
-          <div>
-            <span>분석 반영 이력</span>
-            <strong>{{ demoResult.segment?.sampleSize || demoResult.scenario.totalHistoryCount }}건</strong>
-          </div>
-        </div>
+        </section>
 
         <div class="recommendation-grid">
           <article
@@ -530,8 +613,8 @@ onBeforeUnmount(() => {
             </div>
             <div v-if="recommendation.isNewProduct" class="history-metric">
               <div>
-                <span>유사 자산군 선호 반영</span>
-                <strong>상품 유형 선호 일치</strong>
+                <span>해당 자산군 상품 유형 선택률</span>
+                <strong>고객군 선호 조건 일치</strong>
               </div>
               <span>{{ recommendation.segmentPreferenceScore?.toFixed(1) || '0.0' }}%</span>
             </div>
@@ -569,63 +652,50 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <div class="workspace-grid">
-        <section class="panel action-section">
-          <div class="section-heading">
-            <div>
-              <h2>단계별 실행</h2>
-              <p>필요한 작업만 따로 실행</p>
+      <section class="panel history-section">
+        <div class="section-heading compact">
+          <div>
+            <h2>최근 실행 이력</h2>
+            <p>작업을 선택하면 아래 실행 로그에서 상세 내용을 확인할 수 있습니다.</p>
+          </div>
+          <div class="history-filters" aria-label="실행 이력 필터">
+            <button
+              v-for="filter in historyFilters"
+              :key="filter.key"
+              type="button"
+              :class="{ active: historyFilter === filter.key }"
+              :data-history-filter="filter.key"
+              @click="historyFilter = filter.key"
+            >{{ filter.label }}</button>
+          </div>
+        </div>
+        <div class="history-list">
+          <div v-if="filteredTasks.length === 0" class="empty-history">
+            <Clock3 :size="24" />
+            <span>조건에 맞는 실행 기록이 없습니다.</span>
+          </div>
+          <article
+            v-for="task in filteredTasks.slice(0, 8)"
+            :key="task.taskId"
+            class="history-item"
+            data-history-item
+            :class="{ selected: selectedTaskId === task.taskId }"
+            tabindex="0"
+            @click="selectTask(task)"
+            @keydown.enter="selectTask(task)"
+          >
+            <span class="history-state-icon" :class="`state-${task.state}`">
+              <component :is="stateIcon(task.state)" :size="16" :class="{ spin: ['queued', 'running'].includes(task.state) }" />
+            </span>
+            <div class="history-copy">
+              <strong>{{ actionLabels[task.action] }}</strong>
+              <time>{{ formatDate(task.startedAt || task.createdAt) }}</time>
             </div>
-          </div>
-          <div class="action-list">
-            <article v-for="action in actions" :key="action.key" class="action-item">
-              <div class="action-info">
-                <span class="action-icon"><component :is="action.icon" :size="20" /></span>
-                <div>
-                  <strong>{{ action.label }}</strong>
-                  <span>{{ action.detail }}</span>
-                </div>
-              </div>
-              <button
-                class="run-button"
-                :data-action="action.key"
-                type="button"
-                :title="`${action.label} 실행`"
-                :disabled="isBusy || starting"
-                @click="runAction(action.key)"
-              >
-                <Play :size="15" fill="currentColor" />
-                실행
-              </button>
-            </article>
-          </div>
-        </section>
-
-        <section class="panel history-section">
-          <div class="section-heading compact">
-            <div>
-              <h2>최근 실행</h2>
-              <p>현재 세션의 작업 기록</p>
-            </div>
-          </div>
-          <div class="history-list">
-            <div v-if="recentTasks.length === 0" class="empty-history">
-              <Clock3 :size="24" />
-              <span>실행 기록 없음</span>
-            </div>
-            <article v-for="task in recentTasks.slice(0, 6)" :key="task.taskId" class="history-item">
-              <span class="history-state-icon" :class="`state-${task.state}`">
-                <component :is="stateIcon(task.state)" :size="16" :class="{ spin: ['queued', 'running'].includes(task.state) }" />
-              </span>
-              <div class="history-copy">
-                <strong>{{ actionLabels[task.action] }}</strong>
-                <time>{{ formatDate(task.startedAt || task.createdAt) }}</time>
-              </div>
-              <span class="state-chip" :class="`state-${task.state}`">{{ stateLabels[task.state] }}</span>
-            </article>
-          </div>
-        </section>
-      </div>
+            <span class="history-duration">{{ formatDuration(task) }}</span>
+            <span class="state-chip" :class="`state-${task.state}`">{{ stateLabels[task.state] }}</span>
+          </article>
+        </div>
+      </section>
 
       <section class="log-section">
         <div class="log-heading">
@@ -724,14 +794,14 @@ onBeforeUnmount(() => {
             <div class="analysis-target-title">
               <UsersRound :size="19" />
               <div>
-                <strong>추천 분석 대상</strong>
-                <span>비슷한 자산을 가진 고객의 실제 선택 경향을 반영합니다.</span>
+                <strong>자산 고객군별 적합도 분석</strong>
+                <span>모든 사용자에게 노출하지 않고 조건이 맞는 고객군을 찾습니다.</span>
               </div>
             </div>
             <div class="analysis-target-metrics">
-              <div><span>투자 가능 금액</span><strong>1억~4억원</strong></div>
-              <div><span>선호 조건</span><strong>낮은 위험 · 단기</strong></div>
-              <div><span>비교 기준</span><strong>현재 추천 1위</strong></div>
+              <div><span>대상 자산군</span><strong>1억~4억원</strong></div>
+              <div><span>고객 성향</span><strong>안전 중시형 · 낮은 위험</strong></div>
+              <div><span>운용 조건</span><strong>단기 · 현재 1위 비교</strong></div>
             </div>
           </section>
 
@@ -779,8 +849,6 @@ onBeforeUnmount(() => {
 .brand-link,
 .header-actions,
 .connection-state,
-.status-summary,
-.action-info,
 .log-heading > div {
   display: flex;
   align-items: center;
@@ -801,107 +869,127 @@ onBeforeUnmount(() => {
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .eyebrow { margin: 0 0 8px; color: #8c5a1b; font-size: 13px; font-weight: 800; }
 .page-heading h1 { margin: 0; font-size: 30px; font-weight: 900; }
+.heading-tools { display: flex; align-items: center; gap: 14px; }
 .heading-status { display: flex; align-items: center; gap: 10px; color: #6b7280; font-size: 13px; font-weight: 700; }
+.product-register-button { height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; border: 1px solid #34312c; border-radius: 9px; background: #34312c; color: #fff; font-size: 12px; font-weight: 900; }
+.product-register-button:hover:not(:disabled) { border-color: #4a4640; background: #4a4640; }
 .icon-button { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #60584c; }
 .icon-button:hover:not(:disabled) { background: #fefce8; border-color: #fde68a; }
 
 .error-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 13px 16px; border: 1px solid #fecaca; border-radius: 12px; background: #fff5f4; color: #a6332e; font-size: 13px; font-weight: 700; }
-.pipeline-card { padding: 28px; border: 1px solid #ece9e1; border-radius: 18px; background: #fff; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); }
-.pipeline-summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.status-summary { gap: 14px; }
-.status-icon { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: #fdf3d2; color: #8c5a1b; }
-.state-succeeded .status-icon { background: #e9f7ed; color: #2d7a44; }
-.state-failed .status-icon { background: #fdecea; color: #c0442e; }
-.summary-label { display: block; margin-bottom: 3px; color: #9ca3af; font-size: 12px; font-weight: 700; }
-.status-summary h2 { margin: 0; font-size: 21px; font-weight: 900; }
-.current-task { display: grid; justify-items: end; gap: 4px; color: #374151; font-size: 13px; font-weight: 800; }
-.current-task time { color: #9ca3af; font-size: 12px; font-weight: 500; }
-.current-task.is-empty { color: #9ca3af; font-weight: 600; }
+.operations-overview { display: grid; gap: 18px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi-card { min-width: 0; min-height: 112px; display: flex; align-items: flex-start; gap: 13px; padding: 18px; border: 1px solid #e8e5de; border-radius: 12px; background: #fff; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.04); }
+.kpi-icon { width: 38px; height: 38px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 9px; background: #f6f4ef; color: #766b58; }
+.state-succeeded .kpi-card:first-child .kpi-icon { background: #e9f7ed; color: #287d49; }
+.state-failed .kpi-card:first-child .kpi-icon { background: #fdecea; color: #b43b35; }
+.state-running .kpi-card:first-child .kpi-icon, .state-queued .kpi-card:first-child .kpi-icon { background: #fff5d8; color: #916600; }
+.kpi-card > div { min-width: 0; display: grid; gap: 4px; }
+.kpi-card span { color: #8c867c; font-size: 11px; font-weight: 800; }
+.kpi-card strong { overflow: hidden; color: #292722; font-size: 16px; font-weight: 900; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-card:first-child strong { white-space: normal; }
+.kpi-card small { overflow: hidden; color: #a09a90; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 
-.pipeline-visual { margin: 28px 0; padding: 22px 20px 18px; border-radius: 14px; background: #fafaf8; }
-.pipeline-track { display: grid; grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr) 74px minmax(0, 1fr); grid-template-rows: auto 56px auto; align-items: stretch; }
-.pipeline-node { min-width: 0; display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 13px; padding: 18px; border-bottom: 2px solid #eadcae; background: #fff; }
-.pipeline-node:nth-child(1) { grid-column: 1; grid-row: 1; }
-.pipeline-node:nth-child(3) { grid-column: 3; grid-row: 1; }
-.pipeline-node:nth-child(5) { grid-column: 5; grid-row: 1; }
-.pipeline-node:nth-child(7) { grid-column: 5; grid-row: 3; }
-.pipeline-node:nth-child(9) { grid-column: 3; grid-row: 3; }
-.pipeline-node:nth-child(11) { grid-column: 1; grid-row: 3; }
-.pipeline-node-topline { grid-row: 1 / 4; display: grid; align-content: start; justify-items: center; gap: 7px; }
-.pipeline-node-step { color: #aaa295; font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
-.pipeline-node-icon { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #efd98c; border-radius: 11px; background: #fff8dc; color: #8c5a1b; }
-.pipeline-node > strong { align-self: end; overflow: hidden; color: #292722; font-size: 15px; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; }
-.pipeline-node-detail { margin-top: 4px; color: #625d54; font-size: 12px; font-weight: 800; line-height: 1.45; }
-.pipeline-node p { margin: 5px 0 0; color: #918b80; font-size: 11px; line-height: 1.45; }
-.pipeline-connector { display: grid; place-content: center; justify-items: center; gap: 5px; color: #b18a22; }
-.pipeline-connector:nth-child(2) { grid-column: 2; grid-row: 1; }
-.pipeline-connector:nth-child(4) { grid-column: 4; grid-row: 1; }
-.pipeline-connector:nth-child(6) { grid-column: 5; grid-row: 2; }
-.pipeline-connector:nth-child(8) { grid-column: 4; grid-row: 3; }
-.pipeline-connector:nth-child(10) { grid-column: 2; grid-row: 3; }
-.pipeline-connector:nth-child(6) svg { transform: rotate(90deg); }
-.pipeline-connector:nth-child(8) svg, .pipeline-connector:nth-child(10) svg { transform: rotate(180deg); }
-.pipeline-connector span { color: #8f897e; font-size: 11px; font-weight: 800; text-align: center; white-space: nowrap; }
-.feedback-loop { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #e9e4d7; color: #8c5a1b; }
-.feedback-loop > div { display: flex; align-items: baseline; justify-content: center; gap: 8px; }
-.feedback-loop strong { color: #4a4439; font-size: 12px; }
-.feedback-loop span { color: #8f897e; font-size: 11px; }
-.service-impact-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #e9e4d7; }
-.service-impact-row > div { min-width: 0; display: flex; align-items: center; gap: 8px; color: #8c5a1b; }
-.service-impact-row span { overflow: hidden; color: #7a7469; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.service-impact-row strong { margin-right: 5px; color: #403b32; }
-.primary-action { width: 100%; height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; background: #ffcc00; color: #3a3326; font-size: 16px; font-weight: 900; box-shadow: 0 12px 22px -8px rgba(140, 90, 27, 0.45); }
-.primary-action:hover:not(:disabled) { background: #f7c300; transform: translateY(-1px); }
+.incident-alert { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 13px; padding: 14px 16px; border: 1px solid #efb4ae; border-radius: 10px; background: #fff6f4; }
+.incident-icon { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #fde4e0; color: #b43b35; }
+.incident-alert > div { min-width: 0; display: grid; gap: 4px; }
+.incident-alert strong { color: #8f2e29; font-size: 13px; }
+.incident-alert p { overflow: hidden; margin: 0; color: #7a504d; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.incident-alert button { height: 34px; padding: 0 13px; border: 1px solid #dc938d; border-radius: 8px; background: #fff; color: #9b3731; font-size: 11px; font-weight: 900; }
 
-.demo-launcher { min-height: 104px; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 20px; padding: 20px 24px; border: 1px solid #eadcae; border-radius: 16px; background: #fffaf0; }
-.demo-launcher-copy { min-width: 0; display: flex; align-items: center; gap: 16px; }
-.demo-launcher-icon { width: 48px; height: 48px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 13px; background: #ffcc00; color: #44391f; }
-.demo-kicker { display: block; margin-bottom: 4px; color: #9a6d16; font-size: 11px; font-weight: 900; }
-.demo-launcher h2, .demo-result-heading h2 { margin: 0; color: #292722; font-size: 17px; font-weight: 900; }
-.demo-launcher p { margin: 5px 0 0; color: #78746b; font-size: 12px; line-height: 1.5; }
-.demo-run-button { height: 42px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 7px; padding: 0 18px; border: 1px solid #d2a900; border-radius: 11px; background: #ffcc00; color: #3a3326; font-size: 13px; font-weight: 900; }
-.demo-run-button:hover:not(:disabled) { background: #f7c300; }
+.stage-status-panel, .automation-controls { overflow: hidden; border: 1px solid #e8e5de; border-radius: 14px; background: #fff; box-shadow: 0 3px 14px rgba(0, 0, 0, 0.04); }
+.operations-heading { min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 20px; border-bottom: 1px solid #efede7; }
+.operations-heading.compact { min-height: 68px; }
+.operations-heading h2 { margin: 0; color: #292722; font-size: 16px; font-weight: 900; }
+.operations-heading p { margin: 4px 0 0; color: #99938a; font-size: 11px; }
+.stage-heading-actions { display: flex; align-items: center; gap: 10px; }
+.live-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 7px; background: #edf7f0; color: #377a50; font-size: 10px; font-weight: 900; }
+.live-chip > span { width: 7px; height: 7px; border-radius: 50%; background: #35a961; }
+.stage-table-head, .stage-row { display: grid; grid-template-columns: minmax(220px, 1.6fr) 88px 150px 100px 150px; align-items: center; gap: 12px; padding: 0 20px; }
+.stage-table-head { min-height: 38px; border-bottom: 1px solid #efede7; background: #faf9f6; color: #9a958b; font-size: 10px; font-weight: 800; }
+.stage-row { min-height: 72px; border-bottom: 1px solid #f0eee8; }
+.stage-row:last-child { border-bottom: 0; }
+.stage-name { min-width: 0; display: flex; align-items: center; gap: 11px; }
+.stage-name > span { width: 36px; height: 36px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #e2ded6; border-radius: 9px; background: #f6f4ef; color: #686258; }
+.stage-name > div { min-width: 0; display: grid; gap: 3px; }
+.stage-name strong { color: #292722; font-size: 13px; }
+.stage-name small, .stage-row time, .stage-row > span { overflow: hidden; color: #8f897f; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.stage-row .state-chip { justify-self: start; }
+.next-run { color: #5e584f; font-size: 11px; font-weight: 800; }
+
+.full-run-button { height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; border: 1px solid #34312c; border-radius: 8px; background: #34312c; color: #fff; font-size: 11px; font-weight: 900; }
+.full-run-button:hover:not(:disabled) { border-color: #4a4640; background: #4a4640; }
+.control-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 16px; }
+.control-button { min-width: 0; min-height: 72px; display: grid; grid-template-columns: 34px minmax(0, 1fr) 14px; align-items: center; gap: 9px; padding: 11px; border: 1px solid #e7e3db; border-radius: 10px; background: #fff; color: #625c51; text-align: left; }
+.control-button:hover:not(:disabled) { border-color: #b8c9bd; background: #fbfdfb; }
+.control-button > span:first-child { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #e2ded6; border-radius: 8px; background: #f6f4ef; color: #686258; }
+.control-button > span:nth-child(2) { min-width: 0; display: grid; gap: 3px; }
+.control-button strong, .control-button small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.control-button strong { color: #36322c; font-size: 11px; }
+.control-button small { color: #a09a90; font-size: 9px; }
+
+.demo-kicker { display: block; margin-bottom: 4px; color: #567360; font-size: 11px; font-weight: 900; }
+.demo-result-heading h2 { margin: 0; color: #292722; font-size: 17px; font-weight: 900; }
 
 .demo-result-section { margin-top: 28px; }
 .demo-result-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 14px; padding: 0 2px; }
 .verification-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 8px; background: #e9f7ed; color: #287d49; font-size: 11px; font-weight: 900; }
 .comparison-panel { display: grid; grid-template-columns: minmax(250px, 1.2fr) minmax(310px, 1fr) minmax(250px, .9fr); align-items: center; gap: 24px; margin-bottom: 14px; padding: 22px 24px; border: 1px solid #e8e5de; border-radius: 14px; background: #fff; }
-.comparison-panel.is-promoted { border-color: #e6c450; background: #fffcf2; box-shadow: 0 8px 24px rgba(140, 90, 27, 0.08); }
+.comparison-panel.is-promoted { border-color: #cdd9d0; background: #fff; box-shadow: inset 4px 0 0 #6e9278, 0 5px 18px rgba(45, 75, 55, 0.06); }
 .comparison-summary { min-width: 0; display: flex; align-items: flex-start; gap: 13px; }
-.comparison-icon { width: 42px; height: 42px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 10px; background: #ffcc00; color: #44391f; }
+.comparison-icon { width: 42px; height: 42px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #d8e5dc; border-radius: 10px; background: #edf5ef; color: #477456; }
 .comparison-summary h3 { margin: 0; color: #292722; font-size: 17px; font-weight: 900; line-height: 1.35; }
 .comparison-summary p { margin: 6px 0 0; color: #817b70; font-size: 11px; line-height: 1.55; }
 .product-comparison { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); align-items: center; gap: 9px; }
-.product-comparison > svg { color: #b99a2f; }
+.product-comparison > svg { color: #8a867e; }
 .comparison-product { min-width: 0; display: grid; gap: 4px; padding: 13px; border: 1px solid #ece9e1; border-radius: 10px; background: #fff; }
 .comparison-product > span { color: #9ca3af; font-size: 10px; font-weight: 800; }
 .comparison-product strong, .comparison-product small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comparison-product strong { color: #292722; font-size: 13px; }
 .comparison-product small { color: #8d887f; font-size: 10px; }
 .comparison-product b { margin-top: 3px; color: #645d50; font-size: 11px; }
-.comparison-product.new-product { border-color: #e5bd27; }
-.comparison-product.new-product > span, .comparison-product.new-product b { color: #916600; }
+.comparison-product.new-product { border-color: #9db8a5; background: #fbfdfb; }
+.comparison-product.new-product > span, .comparison-product.new-product b { color: #3f7551; }
 .comparison-evidence { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .comparison-evidence > div { display: grid; gap: 3px; padding: 9px 10px; border-radius: 8px; background: #f7f6f2; }
 .comparison-evidence span { color: #8d887f; font-size: 9px; font-weight: 800; }
-.comparison-evidence strong { color: #8b6500; font-size: 13px; }
+.comparison-evidence strong { color: #3f7551; font-size: 13px; }
+.comparison-evidence .reason-heading { grid-column: 1 / -1; margin-top: 4px; color: #625d54; font-size: 10px; }
 .comparison-evidence ul { grid-column: 1 / -1; display: grid; gap: 5px; margin: 4px 0 0; padding: 0; list-style: none; }
 .comparison-evidence li { position: relative; padding-left: 12px; color: #625d54; font-size: 10px; line-height: 1.4; }
-.comparison-evidence li::before { position: absolute; top: 5px; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: #d8b11b; content: ''; }
-.demo-context { display: grid; grid-template-columns: repeat(6, 1fr); overflow: hidden; margin-bottom: 14px; border: 1px solid #ece9e1; border-radius: 14px; background: #fff; }
-.demo-context > div { min-width: 0; display: grid; gap: 5px; padding: 15px 17px; border-right: 1px solid #f0eee8; }
-.demo-context > div:last-child { border-right: 0; }
-.demo-context span { color: #9ca3af; font-size: 11px; font-weight: 700; }
-.demo-context strong { overflow: hidden; color: #292722; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.demo-context .accent-value { color: #a47000; }
+.comparison-evidence li::before { position: absolute; top: 5px; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: #6e9278; content: ''; }
+.segment-comparison { overflow: hidden; margin-bottom: 14px; border: 1px solid #e5e1d8; border-radius: 14px; background: #fff; }
+.segment-comparison-heading { display: flex; align-items: center; gap: 13px; padding: 16px 20px; border-bottom: 1px solid #ece9e1; background: #faf9f6; }
+.segment-comparison-heading > div { min-width: 0; display: grid; gap: 3px; }
+.segment-comparison-icon { width: 42px; height: 42px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #ded9cf; border-radius: 10px; background: #f5f3ee; color: #665f54; }
+.segment-comparison-heading span, .segment-result-topline span, .segment-result-metrics span { color: #959087; font-size: 10px; font-weight: 800; }
+.segment-comparison-heading strong { color: #292722; font-size: 15px; }
+.segment-comparison-heading p { margin: 0; color: #837e75; font-size: 10px; }
+.segment-result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.segment-result { min-width: 0; padding: 17px 18px 18px; border-right: 1px solid #ece9e1; background: #fff; }
+.segment-result:last-child { border-right: 0; }
+.segment-result.is-best-match { background: #fbfdfb; box-shadow: inset 0 3px 0 #6e9278; }
+.segment-result-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.segment-result-topline > div { min-width: 0; display: grid; gap: 4px; }
+.segment-result-topline strong { overflow: hidden; color: #292722; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.segment-status { flex: 0 0 auto; padding: 5px 7px; border-radius: 6px; background: #f3f1ec; color: #6d675d !important; }
+.segment-status.is-best { background: #e9f4ec; color: #3f7551 !important; }
+.segment-persona { margin: 8px 0 0; color: #5f5a51; font-size: 11px; font-weight: 800; }
+.segment-condition-row { display: flex; gap: 6px; margin-top: 8px; }
+.segment-condition-row span { padding: 4px 6px; border-radius: 5px; background: #f6f4ef; color: #777168; font-size: 9px; font-weight: 800; }
+.segment-result-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #efede7; }
+.segment-result-metrics > div { min-width: 0; display: grid; gap: 4px; }
+.segment-result-metrics strong { overflow: hidden; color: #292722; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.segment-result-metrics strong.is-positive { color: #3f7551; }
+.segment-result-metrics strong.is-negative { color: #a95d55; }
 .recommendation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .recommendation-card { min-width: 0; padding: 18px; border: 1px solid #e8e5de; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04); }
-.recommendation-card.is-winner { border-color: #e4b900; box-shadow: 0 8px 24px rgba(140, 90, 27, 0.12); }
+.recommendation-card.is-winner { border-color: #9db8a5; box-shadow: inset 3px 0 0 #6e9278, 0 6px 20px rgba(45, 75, 55, 0.08); }
 .recommendation-topline, .history-metric, .score-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rank-badge { display: inline-flex; min-width: 34px; height: 26px; align-items: center; justify-content: center; border-radius: 7px; background: #f3f1ec; color: #60584c; font-size: 11px; font-weight: 900; }
-.is-winner .rank-badge { background: #ffcc00; color: #3a3326; }
-.winner-label, .new-product-label { color: #9a6d16; font-size: 10px; font-weight: 900; }
-.new-product-label { padding: 5px 7px; border-radius: 6px; background: #fff4c2; }
+.is-winner .rank-badge { background: #496a54; color: #fff; }
+.winner-label, .new-product-label { color: #477456; font-size: 10px; font-weight: 900; }
+.new-product-label { padding: 5px 7px; border-radius: 6px; background: #edf5ef; }
 .recommendation-name { min-height: 58px; display: grid; align-content: start; gap: 4px; margin-top: 15px; }
 .recommendation-name strong { overflow: hidden; color: #292722; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .recommendation-name span { overflow: hidden; color: #9ca3af; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
@@ -909,35 +997,28 @@ onBeforeUnmount(() => {
 .history-metric > div { display: grid; gap: 3px; }
 .history-metric span, .score-row span { color: #9ca3af; font-size: 10px; font-weight: 700; }
 .history-metric strong { color: #292722; font-size: 13px; }
-.history-metric > span { color: #9a6d16; font-size: 12px; font-weight: 900; }
+.history-metric > span { color: #477456; font-size: 12px; font-weight: 900; }
 .history-bar { height: 7px; overflow: hidden; margin-top: 9px; border-radius: 4px; background: #f1efe9; }
-.history-bar span { height: 100%; display: block; border-radius: inherit; background: #d8b11b; }
+.history-bar span { height: 100%; display: block; border-radius: inherit; background: #6e9278; }
 .product-rate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; }
 .product-rate-row span { color: #9ca3af; font-size: 10px; font-weight: 700; }
-.product-rate-row strong { color: #8b6500; font-size: 13px; }
+.product-rate-row strong { color: #3f7551; font-size: 13px; }
 .score-row { margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0eee8; }
 .score-row strong { color: #292722; font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .reason-list { min-height: 49px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; margin-top: 12px; }
 .reason-list span { padding: 5px 7px; border-radius: 6px; background: #f7f6f2; color: #6f695d; font-size: 9px; font-weight: 800; }
 
-.workspace-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(330px, 0.8fr); gap: 18px; margin-top: 20px; }
 .panel { min-width: 0; overflow: hidden; border: 1px solid #ece9e1; border-radius: 16px; background: #fff; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05); }
-.section-heading { display: flex; align-items: flex-end; justify-content: space-between; padding: 22px 22px 16px; }
+.history-section { margin-top: 20px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 20px; }
 .section-heading h2, .log-heading h2 { margin: 0; font-size: 17px; font-weight: 900; }
 .section-heading p, .log-heading p { margin: 4px 0 0; color: #9ca3af; font-size: 12px; }
-.action-list { border-top: 1px solid #f0eee8; }
-.action-item { min-height: 73px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 18px; border-bottom: 1px solid #f0eee8; }
-.action-item:last-child { border-bottom: 0; }
-.action-info { min-width: 0; gap: 12px; }
-.action-icon { width: 42px; height: 42px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 12px; background: #f9f8f5; color: #8c5a1b; }
-.action-info > div { min-width: 0; display: grid; gap: 3px; }
-.action-info strong { color: #1f2937; font-size: 14px; }
-.action-info span { overflow: hidden; color: #9ca3af; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.run-button { height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #60584c; font-size: 12px; font-weight: 800; }
-.run-button:hover:not(:disabled) { border-color: #fde68a; background: #fefce8; color: #8c5a1b; }
-
 .history-list { border-top: 1px solid #f0eee8; }
-.history-item { min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #f0eee8; }
+.history-filters { display: flex; align-items: center; gap: 5px; }
+.history-filters button { height: 30px; padding: 0 10px; border: 1px solid #e5e1d8; border-radius: 7px; background: #fff; color: #777168; font-size: 10px; font-weight: 800; }
+.history-filters button.active { border-color: #d8b11b; background: #fff8dc; color: #7b5800; }
+.history-item { min-height: 64px; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #f0eee8; cursor: pointer; }
+.history-item:hover, .history-item.selected { background: #fffdf6; }
 .history-item:last-child { border-bottom: 0; }
 .history-state-icon { width: 32px; height: 32px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #f3f4f6; color: #6b7280; }
 .history-state-icon.state-succeeded { background: #e9f7ed; color: #287d49; }
@@ -946,6 +1027,7 @@ onBeforeUnmount(() => {
 .history-copy { min-width: 0; display: grid; flex: 1; gap: 2px; }
 .history-copy strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .history-copy time { color: #9ca3af; font-size: 11px; }
+.history-duration { min-width: 72px; color: #8f897f; font-size: 11px; text-align: right; }
 .state-chip { display: inline-flex; min-width: 48px; justify-content: center; padding: 4px 7px; border-radius: 7px; background: #f3f4f6; color: #65635c; font-size: 11px; font-weight: 800; }
 .state-chip.state-succeeded { background: #e9f7ed; color: #287d49; }
 .state-chip.state-failed { background: #fdecea; color: #b43b35; }
@@ -964,7 +1046,7 @@ onBeforeUnmount(() => {
 .product-dialog-header { min-height: 86px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 22px; border-bottom: 1px solid #ece9e1; }
 .product-dialog-header > div { display: flex; align-items: center; gap: 13px; }
 .product-dialog-header h2 { margin: 0; color: #292722; font-size: 20px; font-weight: 900; }
-.product-dialog-icon { width: 44px; height: 44px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 10px; background: #ffcc00; color: #44391f; }
+.product-dialog-icon { width: 44px; height: 44px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #ded9cf; border-radius: 9px; background: #f5f3ee; color: #665f54; }
 .dialog-close-button { width: 38px; height: 38px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #e5e1d8; border-radius: 8px; background: #fff; color: #716b60; }
 .dialog-close-button:hover:not(:disabled) { background: #f7f6f2; color: #292722; }
 .product-form { padding: 22px; }
@@ -982,13 +1064,13 @@ onBeforeUnmount(() => {
 .number-input { position: relative; }
 .number-input input { padding-right: 32px; }
 .number-input b { position: absolute; top: 50%; right: 12px; color: #8d887f; font-size: 12px; transform: translateY(-50%); }
-.analysis-target { margin-top: 20px; overflow: hidden; border: 1px solid #e9dfbd; border-radius: 10px; background: #fffdf5; }
-.analysis-target-title { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #eee6cc; color: #8b6500; }
+.analysis-target { margin-top: 20px; overflow: hidden; border: 1px solid #dce5de; border-radius: 10px; background: #fbfdfb; }
+.analysis-target-title { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #e1e9e3; color: #477456; }
 .analysis-target-title > div { display: grid; gap: 3px; }
 .analysis-target-title strong { color: #3f3a31; font-size: 13px; }
 .analysis-target-title span { color: #8e887c; font-size: 10px; }
 .analysis-target-metrics { display: grid; grid-template-columns: repeat(3, 1fr); }
-.analysis-target-metrics > div { display: grid; gap: 4px; padding: 13px 16px; border-right: 1px solid #eee6cc; }
+.analysis-target-metrics > div { display: grid; gap: 4px; padding: 13px 16px; border-right: 1px solid #e1e9e3; }
 .analysis-target-metrics > div:last-child { border-right: 0; }
 .analysis-target-metrics span { color: #9a958b; font-size: 10px; font-weight: 700; }
 .analysis-target-metrics strong { color: #4b463d; font-size: 12px; }
@@ -996,8 +1078,8 @@ onBeforeUnmount(() => {
 .product-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid #ece9e1; }
 .secondary-button, .submit-product-button { height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 18px; border-radius: 8px; font-size: 12px; font-weight: 900; }
 .secondary-button { border: 1px solid #ddd8ce; background: #fff; color: #676158; }
-.submit-product-button { min-width: 164px; border: 1px solid #d2a900; background: #ffcc00; color: #3a3326; }
-.submit-product-button:hover:not(:disabled) { background: #f7c300; }
+.submit-product-button { min-width: 164px; border: 1px solid #34312c; background: #34312c; color: #fff; }
+.submit-product-button:hover:not(:disabled) { border-color: #4a4640; background: #4a4640; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -1009,30 +1091,18 @@ onBeforeUnmount(() => {
   .connection-state { font-size: 12px; }
   .admin-main { width: min(100% - 28px, 1120px); padding: 26px 0 44px; }
   .page-heading { align-items: flex-start; }
+  .heading-tools { gap: 8px; }
+  .heading-status { gap: 0; }
   .heading-status > span { display: none; }
-  .pipeline-card { padding: 20px; }
-  .pipeline-summary { align-items: flex-start; }
-  .current-task { max-width: 42%; }
-  .pipeline-visual { padding: 18px; }
-  .pipeline-track { display: flex; align-items: stretch; flex-direction: column; }
-  .pipeline-node, .pipeline-node:nth-child(1), .pipeline-node:nth-child(3), .pipeline-node:nth-child(5), .pipeline-node:nth-child(7), .pipeline-node:nth-child(9), .pipeline-node:nth-child(11) { min-height: 104px; display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; padding: 14px 12px; }
-  .pipeline-node-topline { grid-row: 1 / 4; display: grid; align-content: start; justify-content: start; justify-items: center; gap: 7px; margin: 0; }
-  .pipeline-node > strong { align-self: end; font-size: 13px; }
-  .pipeline-node-detail { min-height: 0; margin-top: 3px; font-size: 12px; }
-  .pipeline-node p { margin-top: 4px; font-size: 11px; }
-  .pipeline-connector, .pipeline-connector:nth-child(2), .pipeline-connector:nth-child(4), .pipeline-connector:nth-child(6), .pipeline-connector:nth-child(8), .pipeline-connector:nth-child(10) { width: 100%; height: 38px; grid-auto-flow: column; place-content: center; gap: 7px; }
-  .pipeline-connector svg, .pipeline-connector:nth-child(6) svg, .pipeline-connector:nth-child(8) svg, .pipeline-connector:nth-child(10) svg { transform: rotate(90deg); }
-  .pipeline-connector span { font-size: 11px; }
-  .feedback-loop { align-items: flex-start; justify-content: flex-start; }
-  .feedback-loop > div { display: grid; justify-content: start; gap: 4px; }
-  .service-impact-row { grid-template-columns: 1fr; gap: 10px; }
-  .service-impact-row span { white-space: normal; }
-  .workspace-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage-table { overflow-x: auto; }
+  .stage-table-head, .stage-row { min-width: 820px; }
+  .control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .control-button:last-child { grid-column: 1 / -1; }
   .comparison-panel { grid-template-columns: 1fr; }
-  .demo-context { grid-template-columns: repeat(2, 1fr); }
-  .demo-context > div { border-bottom: 1px solid #f0eee8; }
-  .demo-context > div:nth-child(2n) { border-right: 0; }
-  .demo-context > div:last-child { border-bottom: 0; }
+  .segment-result-grid { grid-template-columns: 1fr; }
+  .segment-result { border-right: 0; border-bottom: 1px solid #ece9e1; }
+  .segment-result:last-child { border-bottom: 0; }
   .recommendation-grid { grid-template-columns: 1fr; }
   .recommendation-name { min-height: 0; }
   .log-viewer { height: 260px; }
@@ -1042,14 +1112,18 @@ onBeforeUnmount(() => {
   .connection-state { font-size: 0; }
   .connection-state .state-dot { margin-right: 2px; }
   .page-heading h1 { font-size: 26px; }
-  .status-icon { width: 46px; height: 46px; }
-  .status-summary h2 { font-size: 17px; }
-  .current-task { max-width: 38%; font-size: 11px; }
-  .primary-action { height: 50px; }
-  .demo-launcher { align-items: stretch; flex-direction: column; gap: 16px; padding: 18px; }
-  .demo-launcher-copy { align-items: flex-start; }
-  .demo-launcher-icon { width: 42px; height: 42px; }
-  .demo-run-button { width: 100%; }
+  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-card { min-height: 94px; }
+  .incident-alert { grid-template-columns: 36px minmax(0, 1fr); }
+  .incident-alert button { grid-column: 1 / -1; width: 100%; }
+  .operations-heading, .section-heading { align-items: stretch; flex-direction: column; }
+  .stage-heading-actions { width: 100%; justify-content: space-between; }
+  .full-run-button { flex: 1; height: 40px; }
+  .control-grid { grid-template-columns: 1fr; }
+  .control-button:last-child { grid-column: auto; }
+  .history-filters { flex-wrap: wrap; }
+  .history-duration { display: none; }
+  .product-register-button { padding-inline: 11px; }
   .product-dialog-backdrop { align-items: end; padding: 0; }
   .product-dialog { max-height: calc(100vh - 16px); border-radius: 14px 14px 0 0; }
   .product-dialog-header { padding: 16px; }
@@ -1065,11 +1139,9 @@ onBeforeUnmount(() => {
   .product-form-actions { display: grid; grid-template-columns: 1fr 1.5fr; }
   .demo-result-heading { align-items: flex-start; }
   .verification-chip { flex: 0 0 auto; }
-  .demo-context { grid-template-columns: 1fr; }
-  .demo-context > div, .demo-context > div:nth-child(2n) { border-right: 0; border-bottom: 1px solid #f0eee8; }
-  .demo-context > div:last-child { border-bottom: 0; }
-  .action-item { padding-inline: 14px; }
-  .run-button { padding-inline: 11px; }
+  .segment-comparison-heading { align-items: flex-start; padding: 15px; }
+  .segment-comparison-heading p { line-height: 1.45; }
+  .segment-result { padding: 16px; }
   .log-heading p { display: none; }
 }
 </style>
