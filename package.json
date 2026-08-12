@@ -14,13 +14,15 @@
     "@lucide/vue": "^1.25.0",
     "@vitejs/plugin-vue": "latest",
     "axios": "latest",
+    "bootstrap": "^5.3.8",
+    "pinia": "^4.0.2",
     "vite": "latest",
     "vue": "latest",
     "vue-router": "latest"
   },
   "devDependencies": {
     "@vue/test-utils": "latest",
-    "jsdom": "latest",
+    "jsdom": "^26.1.0",
     "vitest": "latest"
   }
 }

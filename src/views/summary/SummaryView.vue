@@ -1,0 +1,1018 @@
+<template>
+  <div class="summary-page">
+  <div class="summary-shell">
+    <!-- 완료 아이콘 -->
+    <div class="done-icon">✓</div>
+    <h1 class="done-title">모든 준비가 끝났어요</h1>
+    <p class="done-sub">
+      설문부터 자금 계획까지, {{ data.userName }}님의 다운사이징 여정을 정리했어요
+    </p>
+    <p class="done-hint">
+      아래 내용이 맞는지 한번 확인해보세요.
+      바꿀 게 있으면 '완료한 단계' 및 '해당 단계로 돌아가기'로 다시 설정할 수 있어요.
+    </p>
+
+    <div class="summary-body">
+    <!-- ━━━ 선택결과 한눈에 보기 (매물 정리 결과 + 자금 운용 계획) ━━━ -->
+    <section class="summary-card">
+      <h2 class="card-heading">선택결과 한눈에 보기</h2>
+
+      <p v-if="loadError" class="load-error">{{ loadError }}</p>
+
+      <!-- 파트 1: 부동산 -->
+      <div class="part-block">
+      <h3 class="part-heading"><span class="part-num">1</span>🏠 집 옮기기</h3>
+      <div class="row-between">
+        <span class="row-label">새 집</span>
+        <div class="row-value-group">
+          <strong v-if="pr.newHome.name">
+            {{ pr.newHome.name }}<template v-if="pr.newHome.pyeong"> · {{ pr.newHome.pyeong }}평</template>
+          </strong>
+          <strong v-else class="row-empty">관심 매물에서 집을 고르면 표시됩니다</strong>
+          <span v-if="pr.newHome.fitScore != null" class="row-sub">{{ pr.newHome.fitScore }}점</span>
+        </div>
+      </div>
+
+      <div class="net-fund-box">
+        <span>순 여유자금</span>
+        <strong class="highlight-value">{{ formatKRW(pr.netFund) }}</strong>
+      </div>
+
+      <button class="detail-toggle" @click="showPropertyDetail = !showPropertyDetail">
+        {{ showPropertyDetail ? '상세 내역 접기 ▲' : '상세 내역 보기 ▼' }}
+      </button>
+
+      <div v-if="showPropertyDetail" class="detail-section">
+        <div class="row-between">
+          <span class="row-label">현재 집 매도 예상가</span>
+          <div class="row-value-group">
+            <strong>{{ formatKRW(pr.currentHome.estimatedSalePrice) }}</strong>
+            <span v-if="pr.currentHome.name" class="row-sub">
+              {{ pr.currentHome.name }}<template v-if="pr.currentHome.pyeong"> · {{ pr.currentHome.pyeong }}평</template>
+            </span>
+          </div>
+        </div>
+        <div class="row-between">
+          <span class="row-label">새 집 매수가</span>
+          <strong class="negative">-{{ formatKRW(pr.newHome.purchasePrice) }}</strong>
+        </div>
+        <div v-for="cost in pr.costs" :key="cost.label" class="row-between cost-row">
+          <span class="row-label">
+            {{ cost.label }}
+            <span v-if="cost.note" class="cost-note">{{ cost.note }}</span>
+          </span>
+          <strong v-if="cost.amount > 0" class="negative">-{{ formatKRW(cost.amount) }}</strong>
+          <strong v-else class="cost-zero">0원</strong>
+        </div>
+      </div>
+      </div>
+
+      <!-- 두 파트는 순 여유자금 → 투자 가능 금액으로 이어진다 -->
+      <p class="part-link">↓ 남은 이 돈을 그대로 굴립니다</p>
+
+      <!-- 파트 2: 금융 -->
+      <div class="part-block">
+      <h3 class="part-heading"><span class="part-num">2</span>💰 남는 돈 굴리기</h3>
+      <button class="detail-toggle" @click="showExpenseDetail = !showExpenseDetail">
+        {{ showExpenseDetail ? '투자 가능 금액 계산 접기 ▲' : '투자 가능 금액은 어떻게 나왔나요? ▼' }}
+      </button>
+
+      <div v-if="showExpenseDetail" class="detail-section">
+        <div class="row-between">
+          <span class="row-label">순 여유자금</span>
+          <strong>{{ formatKRW(fp.netFund) }}</strong>
+        </div>
+        <div v-for="exp in fp.immediateExpenses" :key="exp.label" class="row-between cost-row">
+          <span class="row-label">{{ exp.label }}</span>
+          <strong class="negative">-{{ formatKRW(exp.amount) }}</strong>
+        </div>
+        <div class="row-between detail-total">
+          <span class="row-label">투자 가능 금액</span>
+          <strong>{{ formatKRW(fp.investable) }}</strong>
+        </div>
+      </div>
+
+      <!-- 포트폴리오는 금융 파트의 하위 항목이라 구분선 없이 이어 붙인다 -->
+      <div class="pf-section">
+        <!-- 헤더: 매달 인출 기준 -->
+        <div class="pf-meta-row">
+          <span class="pf-meta-label">포트폴리오 배분 — 총 <b>{{ formatKRW(fp.investable) }}</b></span>
+          <span class="pf-meta-monthly">매달 <b>{{ formatKRW(portfolioMonthlyNeed) }}</b> 인출 기준</span>
+        </div>
+
+        <!-- 배분 비율 바 -->
+        <div class="pf-alloc-bar">
+          <div
+            v-for="(item, i) in portfolioItems"
+            :key="i"
+            class="pf-alloc-seg"
+            :class="'seg-' + dotColor(item)"
+            :style="{ flex: item.percent }"
+            :title="item.name + ' ' + item.percent + '%'"
+          ></div>
+        </div>
+
+        <!-- 상품 목록 -->
+        <div class="pf-items">
+          <div v-for="(item, i) in portfolioItems" :key="i" class="pf-item">
+            <div class="pf-item-left">
+              <span class="pf-color-dot" :class="'dot-' + dotColor(item)"></span>
+              <span class="pf-item-name">{{ item.name }}</span>
+              <span class="pf-item-tag">{{ item.tag }}</span>
+            </div>
+            <div class="pf-item-nums">
+              <span class="pf-item-amount">{{ formatKRW(item.invest) }}</span>
+              <span class="pf-item-pct">{{ item.percent }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 파트의 결과. 파트1의 순 여유자금 박스와 같은 자리 -->
+      <p v-if="fundedMonths" class="result-line">
+        이 배분이면 매달 <b>{{ formatKRW(portfolioMonthlyNeed) }}</b>씩
+        <b>{{ fundedMonths }}</b> 동안 쓸 수 있어요
+      </p>
+      </div>
+    </section>
+
+    <!-- 면책 문구 -->
+    <p class="disclaimer-text">
+      <strong>확인해 주세요.</strong>
+      금리와 과거 수익률은 기준일 이후 달라질 수 있습니다.
+      예상 금액은 이해를 돕기 위한 계산값이며 실제 수행액을 보장하지 않습니다.
+    </p>
+
+    <!-- 완료 단계 + 보고서 액션을 카드 하나로 묶는다 -->
+    <aside class="summary-side">
+      <h2 class="steps-heading">완료한 단계</h2>
+      <p class="steps-sub">항목을 눌러서 그 단계로 돌아가 수정할 수 있어요</p>
+      <div class="steps-grid">
+        <RouterLink
+          v-for="step in data.completedSteps"
+          :key="step.key"
+          class="step-chip"
+          :to="step.to"
+        >
+          <span class="step-check">✓</span>
+          {{ step.label }}
+          <span class="step-arrow">›</span>
+        </RouterLink>
+      </div>
+
+      <hr class="divider" />
+
+      <h2 class="steps-heading">보고서 받기</h2>
+      <div class="action-cards">
+        <button class="action-card" @click="toggleNarration">
+          <span class="action-icon">{{ speech === 'speaking' ? '⏹️' : '🔊' }}</span>
+          <strong>{{ NARRATION_LABEL[speech] }}</strong>
+          <span class="action-sub">AI가 보고서를 읽고 1분으로 정리해 들려줘요</span>
+        </button>
+        <button class="action-card primary" :disabled="isPdfLoading" @click="downloadPdf">
+          <span class="action-icon">📄</span>
+          <strong>{{ isPdfLoading ? 'PDF 생성 중…' : '상세 보고서 PDF 다운로드' }}</strong>
+          <span class="action-sub">저장 후 마이페이지에서 다시 볼 수 있어요</span>
+        </button>
+      </div>
+      <!-- 실패 사유는 alert 로 띄우고 사라지면 다시 못 읽는다. 버튼 아래에 남겨 둔다. -->
+      <p v-if="pdfError" class="load-error pdf-error" role="alert">{{ pdfError }}</p>
+    </aside>
+    </div>
+  </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { downloadReportPdf, fetchReportNarration } from '@/api/reportApi'
+import { getFavoriteProperties } from '@/api/favoriteApi'
+import { PATHS } from '@/router/paths'
+import { useRecommendationStore } from '@/stores/recommendation'
+import { useSurveyStore } from '@/stores/survey'
+import { authStore } from '@/stores/authStore'
+import { dur, loadHorizonPlan } from '@/utils/finance/horizonTimeline'
+import { periodByCode } from '@/utils/finance/portfolioAllocation'
+import { loadPurchaseSummaries, purchaseSummary } from '@/utils/house/purchaseCost'
+import { toPyeong } from '@/utils/area'
+import '@/styles/survey-tokens.css'
+
+const rec = useRecommendationStore()
+const survey = useSurveyStore()
+const RISK_LABELS = { VERY_LOW: '매우 낮은 위험', LOW: '낮은 위험', MEDIUM: '보통 위험', HIGH: '높은 위험' }
+
+// 선택한 관심매물. 서버가 selected='Y'로 표시해 준다.
+const selectedHome = ref(null)
+
+// 매물 정리 결과 — 설문(현재 집 매도)과 선택 매물(새 집 매수)에서 만든다.
+const propertyResult = computed(() => {
+  const home = selectedHome.value
+  const buy = purchaseSummary(home)
+  // 양도소득세는 0원이어도 숨기지 않는다. 안 보이면 계산이 빠진 건지 비과세인지 알 수 없다.
+  const tax = survey.taxResult ?? { amount: 0, exempt: false }
+  let taxNote = ''
+  if (tax.exempt) taxNote = '1세대 1주택 비과세'
+  else if (tax.amount === 0 && (survey.expectedSalePrice ?? 0) > 0) taxNote = '양도차익 없음'
+
+  const costs = [
+    // 매도 쪽 — 서버가 net_proceeds_amount를 낼 때 이미 뺀 항목들이다.
+    { label: '양도소득세', amount: tax.amount, note: taxNote },
+    { label: '현재 집 중개수수료', amount: survey.brokerage?.amount ?? 0, note: '' },
+    { label: '주택담보대출 상환', amount: survey.mortgageRepayment ?? 0, note: '' },
+    // 매수 쪽
+    { label: '새 집 취득세', amount: buy.purchaseCost.totalTax, note: '' },
+    { label: '새 집 중개수수료', amount: buy.brokerage.total, note: '' },
+  ].filter((c) => c.amount > 0 || c.note)
+
+  return {
+    // 설문은 금액만 받고 현재 집의 이름·평수는 저장하지 않는다. 지어내지 않고 비워 둔다.
+    currentHome: { name: '', pyeong: null, estimatedSalePrice: survey.expectedSalePrice ?? 0 },
+    newHome: {
+      name: home?.houseName ?? '',
+      pyeong: toPyeong(home?.houseSize),
+      fitScore: home?.totalScore ?? null,
+      purchasePrice: buy.buyPrice,
+      location: home?.houseLocation ?? '',
+      // 관심매물 비교표(/favorite-home)와 같은 3개 항목·같은 등급 기준으로 보여준다.
+      grades: home
+        ? [
+            { label: '주거 안전', score: home.safetyScore },
+            { label: '생활 편의', score: home.convenienceScore },
+            { label: '자산 안정', score: home.assetScore },
+          ]
+        : [],
+      memo: '',
+    },
+    costs,
+    // 새 집까지 사고 남는 돈. 관심매물 화면이 금융 추천으로 넘기는 값과 같은 계산이다.
+    netFund: buy.remainingAfterPurchase,
+  }
+})
+
+// 자금 운용 계획 — 금융 추천 조건 입력에서 받은 값.
+const financePlan = ref({
+  netFund: 0,
+  immediateExpenses: [],
+  investable: 0,
+  monthlyNeed: 0,
+  items: [],
+  timeline: { fundedMonths: 0, spanMonths: 0, totalInterest: 0, segs: [] },
+})
+
+const data = computed(() => ({
+  userName: authStore.state.user?.name ?? '',
+  propertyResult: propertyResult.value,
+  financePlan: financePlan.value,
+  completedSteps: COMPLETED_STEPS,
+}))
+const pr = propertyResult
+const fp = financePlan
+
+// 이동 경로는 상단 StepIndicator와 같은 화면을 가리킨다.
+const COMPLETED_STEPS = [
+  { key: 'survey', label: '설문 조사', to: `${PATHS.survey}?mode=resume` },
+  { key: 'recommend-property', label: '추천 매물 확인', to: PATHS.recommendedProperty },
+  { key: 'favorite', label: '관심 매물 비교', to: PATHS.favoriteHome },
+  { key: 'recommend', label: '금융상품 추천', to: PATHS.financeRecommendation },
+  { key: 'finance-manage', label: '금융상품 관리', to: PATHS.financeHorizon },
+]
+
+const showPropertyDetail = ref(false)
+const showExpenseDetail = ref(false)
+const isPdfLoading = ref(false)
+const pdfError = ref('')
+
+const NARRATION_LABEL = {
+  idle: '보고서 요약 듣기',
+  loading: '요약 만드는 중…',
+  speaking: '그만 듣기',
+}
+const speech = ref('idle')
+// 한 번 받은 요약은 들고 있는다. 다시 누를 때마다 AI를 부르면 같은 계획에 돈만 더 쓴다.
+const narration = ref('')
+
+// 포트폴리오 배분: DB에 저장된 관심상품 배분(금액/비율)을 조회해서 구성
+const portfolioItems = ref([])
+const portfolioMonthlyNeed = ref(0)
+// 이자 반영 기준 지속 기간 — horizon 화면과 같은 서버 응답을 읽어 숫자가 어긋나지 않게 한다
+const fundedMonths = ref('')
+const loadError = ref('')
+
+// 관심매물 목록에서 사용자가 고른 집. 없으면 매물 정리 결과를 채울 수 없다.
+async function loadSelectedHome() {
+  const homes = await getFavoriteProperties()
+  const home = homes.find((h) => h.selected === 'Y') ?? homes[0] ?? null
+  // 취득세·중개보수는 서버가 계산한다. 이 화면은 그린 그대로 PDF가 되므로
+  // 금액이 다 찬 뒤에 매물을 넣는다.
+  if (home) await loadPurchaseSummaries([home])
+  selectedHome.value = home
+}
+
+// 금융 추천 조건 입력에서 받은 금액들. 즉시지출은 항목별 내역 없이 총액만 받는다.
+function buildFinancePlan() {
+  financePlan.value = {
+    netFund: propertyResult.value.netFund,
+    immediateExpenses: rec.immediateExpense > 0
+      ? [{ label: '즉시 지출', amount: rec.immediateExpense }]
+      : [],
+    investable: rec.investAmount,
+    monthlyNeed: rec.monthlyNeed,
+    items: [],
+    // 간트 구간은 화면이 그대로 그린다. 여기서 다시 계산하지 않는다.
+    timeline: { fundedMonths: 0, spanMonths: 0, totalInterest: 0, segs: [] },
+  }
+  portfolioMonthlyNeed.value = rec.monthlyNeed
+}
+
+onMounted(async () => {
+  // 새로고침으로 들어오면 설문 스토어가 비어 있다. 매도 금액은 서버에서 복원한다.
+  if (!survey.calculation && !survey.expectedSalePrice) {
+    try {
+      await survey.restoreLatest()
+    } catch {
+      // 복원 실패는 매도 관련 금액만 비게 만든다. 나머지는 그대로 보여준다.
+    }
+  }
+  // 추천 조건도 메모리에만 있다. 비어 있으면 서버에 저장된 마지막 조건을 되살린다.
+  try {
+    await rec.restoreLatest()
+  } catch {
+    // 조건을 못 살리면 투자 관련 금액만 0으로 남는다. 매물 정리 결과는 그대로 보여준다.
+  }
+  try {
+    await loadSelectedHome()
+  } catch (e) {
+    loadError.value = '관심 매물을 불러오지 못했습니다.'
+  }
+  buildFinancePlan()
+
+  try {
+    if (rec.investAmount <= 0) return
+
+    // 만기 사다리 배분·지속 기간은 서버가 계산한다. 파킹 버킷도 응답에 들어 있어
+    // 여기서 잔액으로 되살리지 않는다 — 그러다 horizon 화면과 금액이 어긋났었다.
+    const plan = await loadHorizonPlan({
+      monthlyNeed: portfolioMonthlyNeed.value,
+      totalFund: rec.investAmount,
+    })
+
+    const items = plan.segments.map(toPortfolioItem)
+
+    // 이 화면은 그린 그대로 PDF가 되므로 값이 다 찬 뒤에 한꺼번에 넣는다.
+    portfolioItems.value = items
+    fundedMonths.value = dur(plan.timeline.fundedMonths)
+    financePlan.value = { ...financePlan.value, items, timeline: plan.timeline }
+  } catch (e) {
+    // 0원짜리 보고서가 PDF로 남는 것보다 못 그렸다고 말하는 게 낫다.
+    console.error('포트폴리오 배분 조회 실패', e)
+    loadError.value = '금융상품 배분을 불러오지 못했습니다.'
+  }
+})
+
+// 서버 배분 결과 → 화면·PDF가 그리는 모양. 금액·비율은 그대로 쓰고 표시 문구만 만든다.
+function toPortfolioItem(segment) {
+  const period = periodByCode(segment.periodCode)
+  const risk = RISK_LABELS[segment.productRiskGrade] || segment.productRiskGrade || ''
+  return {
+    name: segment.name,
+    tag: risk ? `${period.short} · ${risk}` : period.short,
+    periodCode: segment.periodCode,
+    maturityMonths: segment.maturityMonths,
+    invest: segment.invest,
+    // 저장·정확도는 서버의 소수 2자리를 쓰고, 화면에는 정수로만 보여준다.
+    // horizon 화면도 같은 값을 같은 규칙으로 반올림한다.
+    percent: Math.round(Number(segment.percent)),
+  }
+}
+
+function formatKRW(value) {
+  const eok = Math.floor(value / 1_0000_0000)
+  const man = Math.round((value % 1_0000_0000) / 1_0000)
+  if (eok && man) return `${eok}억 ${man.toLocaleString()}만원`
+  if (eok) return `${eok}억원`
+  return `${man.toLocaleString()}만원`
+}
+
+function dotColor(item) {
+  return periodByCode(item?.periodCode).css
+}
+
+/**
+ * 요약 듣기 / 그만 듣기.
+ *
+ * 읽는 건 브라우저 내장 음성 합성(Web Speech API)이다. 서버는 문장까지만 만든다 —
+ * 음성 파일을 만들어 내려보내면 그만큼 기다려야 하고, 되감기도 못 한다.
+ */
+async function toggleNarration() {
+  if (speech.value === 'speaking') return stopNarration()
+  if (speech.value === 'loading') return
+
+  if (!window.speechSynthesis) {
+    window.alert('이 브라우저는 음성 읽기를 지원하지 않아요. PDF로 받아 보실 수 있어요.')
+    return
+  }
+
+  speech.value = 'loading'
+  try {
+    if (!narration.value) narration.value = await fetchReportNarration()
+    if (!narration.value) {
+      speech.value = 'idle'
+      window.alert('음성 요약을 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.')
+      return
+    }
+    speak(narration.value)
+  } catch (error) {
+    console.error('음성 요약 실패', error)
+    speech.value = 'idle'
+    window.alert(`음성 요약을 만들지 못했어요.\n\n${error?.response?.data?.message ?? error.message}`)
+  }
+}
+
+function speak(text) {
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'ko-KR'
+  // 기본 속도는 60~70대가 따라가기에 빠르다. 숫자가 섞인 문장이라 더 그렇다.
+  utterance.rate = 0.95
+  utterance.onend = () => (speech.value = 'idle')
+  utterance.onerror = () => (speech.value = 'idle')
+  // 앞서 넣은 게 남아 있으면 새 문장이 뒤에 붙어 두 번 읽힌다.
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(utterance)
+  speech.value = 'speaking'
+}
+
+/** speechSynthesis 는 화면이 아니라 브라우저에 붙어 있다. 안 끄면 다른 화면에서도 계속 말한다. */
+function stopNarration() {
+  window.speechSynthesis?.cancel()
+  speech.value = 'idle'
+}
+
+onUnmounted(stopNarration)
+
+async function downloadPdf() {
+  isPdfLoading.value = true
+  pdfError.value = ''
+  try {
+    // 서버가 설문·관심매물·관심상품을 읽어 만든다. 보낼 값이 없다.
+    await downloadReportPdf()
+  } catch (error) {
+    console.error('PDF 다운로드 실패', error)
+    pdfError.value = reason(error)
+  } finally {
+    isPdfLoading.value = false
+  }
+}
+
+/**
+ * 화면에 남길 사유.
+ *
+ * errorCode 가 있으면 서버가 사람이 읽을 문장으로 보낸 것이라 그대로 쓴다.
+ * 없으면 요청이 서버에 닿지도 못한 것이므로("Network Error" 같은 원문은 읽을 수 없다)
+ * 무엇을 해 보시라는 말로 바꾼다.
+ */
+function reason(error) {
+  return error?.errorCode
+    ? error.message
+    : '보고서를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'
+}
+</script>
+
+<style scoped>
+/* 60대 이상 사용자 기준: 본문 19px, 넉넉한 여백, 큰 클릭 영역, 흐린 회색 최소화 */
+/* 흰 카드가 떠 보이지 않도록 페이지 바닥을 한 톤 깐다 */
+.summary-page {
+  background: #f5f4f1;
+  min-height: 100%;
+}
+
+.summary-shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+  font-family: "Pretendard", "Noto Sans KR", -apple-system, sans-serif;
+  color: var(--text-dark);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.done-icon {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  background: var(--kb-yellow);
+  color: #3a3326;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.done-title {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+
+.done-sub {
+  text-align: center;
+  font-size: 16px;
+  color: var(--text-muted);
+  margin: 0 0 6px;
+}
+
+.done-hint {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+  max-width: 760px;
+  margin: 0 auto 32px;
+}
+
+/* 본문 2단: 왼쪽 결과 카드, 오른쪽 단계·액션 사이드바 */
+.summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 24px;
+  align-items: start;
+}
+
+.summary-body > .summary-card,
+.summary-body > .disclaimer-text {
+  grid-column: 1;
+}
+
+.summary-side {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+/* ── 카드 공통: 좌우가 같은 판 위에 놓이도록 형태를 맞춘다 ── */
+.summary-card,
+.summary-side {
+  background: #fff;
+  border: 1px solid #e5e3dd;
+  border-radius: 16px;
+  padding: 24px 28px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  margin-bottom: 20px;
+}
+
+.summary-side {
+  padding: 24px;
+}
+
+.card-heading {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 20px;
+}
+
+/* 파트 덩어리. 스크롤해도 어디서 시작하고 끝나는지 보이게 감싼다 */
+.part-block {
+  background: #faf9f7;
+  border: 1px solid #eae7e0;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+
+/* 부동산 / 금융 두 파트의 제목. 같은 위계로 세운다 */
+.part-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-dark);
+  margin: 0 0 16px;
+}
+
+/* 파트가 둘뿐이라는 걸 숫자로 못 박는다 */
+.part-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--kb-yellow);
+  color: #3a3326;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+/* 파트 1의 순 여유자금이 파트 2의 투자 가능 금액으로 넘어간다 */
+.part-link {
+  margin: 0;
+  padding: 12px 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--kb-yellow-deep);
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 12px 0;
+}
+
+.row-label {
+  font-size: 15px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.row-value-group {
+  text-align: right;
+}
+
+.row-value-group strong {
+  display: block;
+  font-size: 16px;
+}
+
+.row-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 0원인 항목의 사유(비과세 등). 숨기면 계산이 빠진 것처럼 보인다 */
+.cost-note {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f0ede6;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.cost-zero {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+/* 아직 채워지지 않은 값 — 숫자 자리에 안내 문구가 들어간다 */
+.row-empty {
+  font-size: 14px !important;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.load-error {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #faebe8;
+  color: #9d3830;
+  font-size: 14px;
+}
+
+/* 버튼 아래에 붙는 실패 사유 — 여백을 위로 뒤집는다. .load-error 뒤에 와야 이긴다 */
+.pdf-error {
+  margin: 14px 0 0;
+}
+
+.negative {
+  color: var(--jh-danger, #d1483b);
+}
+
+.highlight-value {
+  font-size: 24px;
+  color: var(--kb-yellow-deep);
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid #ebe7df;
+  margin: 20px 0;
+}
+
+.cost-row {
+  padding: 6px 0;
+}
+
+.cost-row .row-label {
+  font-size: 14px;
+}
+
+/* ── 순 여유자금 / 투자 가능 금액 박스 (Clean & Bold 스타일) ── */
+.net-fund-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  border: 1px solid #e5e3dd;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-top: 16px;
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text-dark);
+}
+
+.net-fund-box strong {
+  font-size: 26px;
+  color: #111;
+  letter-spacing: -0.5px;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 65%, rgba(255, 204, 0, 0.5) 65%);
+}
+
+/* ── 상세 토글: 근거 링크라 결과 박스보다 가볍게. 클릭 영역은 padding으로 확보 ── */
+.detail-toggle {
+  display: block;
+  margin-top: 6px;
+  padding: 10px 4px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.detail-toggle:hover {
+  color: var(--text-dark);
+}
+
+.detail-section {
+  margin-top: 12px;
+  padding: 16px 20px;
+  background: #f5f4ef;
+  border-radius: 12px;
+}
+
+.detail-section .row-between {
+  padding: 8px 0;
+}
+
+/* 계산의 결론 줄 — 위 항목들의 합계 */
+.detail-total {
+  margin-top: 6px;
+  padding-top: 14px !important;
+  border-top: 2px solid #e0ddd6;
+  font-weight: 800;
+}
+
+.detail-total .row-label {
+  color: var(--text-dark);
+  font-weight: 800;
+}
+
+/* ── 포트폴리오 섹션 ── */
+.pf-section {
+  margin-top: 24px;
+}
+
+.pf-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+/* 금융 파트의 하위 항목이라 파트 제목보다 한 단계 낮춘다 */
+.pf-meta-label { font-size: 16px; font-weight: 800; color: var(--text-muted); }
+.pf-meta-monthly { font-size: 14px; color: var(--text-muted); }
+.pf-meta-monthly b { color: var(--text-dark); font-weight: 800; }
+
+/* 배분 비율 바 */
+.pf-alloc-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 99px;
+  overflow: hidden;
+  gap: 3px;
+  margin-bottom: 20px;
+}
+.pf-alloc-seg { border-radius: 3px; min-width: 3px; }
+
+/* 상품 목록. 비율은 위 배분 바가 이미 그리므로 항목별 막대는 두지 않고 한 줄로 만든다 */
+.pf-items { display: flex; flex-direction: column; gap: 8px; }
+.pf-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 20px;
+  padding: 12px 16px;
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #e7e4dd;
+}
+.pf-item-left { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.pf-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  align-self: center;
+}
+.pf-item-name { font-size: 15px; font-weight: 700; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-item-tag { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+
+.pf-item-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; flex-shrink: 0; }
+.pf-item-amount { font-size: 16px; font-weight: 800; color: var(--text-dark); }
+.pf-item-pct { font-size: 14px; font-weight: 800; color: var(--kb-yellow-deep); }
+
+/* 파트 2의 결과 박스. 파트 1의 net-fund-box와 통일된 Clean & Bold 스타일 */
+.result-line {
+  margin: 16px 0 0;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid #e5e3dd;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+  border-radius: 12px;
+  text-align: center;
+  font-size: 17px;
+  color: var(--text-dark);
+  line-height: 1.5;
+}
+
+.result-line b {
+  font-weight: 800;
+  color: #111;
+  background: linear-gradient(180deg, rgba(255,255,255,0) 65%, rgba(255, 204, 0, 0.5) 65%);
+}
+
+/* 색상 토큰 */
+.seg-park, .dot-park { background: var(--period-park); }
+.seg-short, .dot-short { background: var(--period-short); }
+.seg-mid, .dot-mid { background: var(--period-mid); }
+.seg-mid2, .dot-mid2 { background: var(--period-mid2); }
+.seg-long, .dot-long { background: var(--period-long); }
+
+/* ── 면책 ── */
+.disclaimer-text {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.disclaimer-text strong {
+  color: var(--text-dark);
+}
+
+/* ── 완료 단계 ── */
+.steps-heading {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+
+.steps-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+}
+
+/* 사이드바 폭에서는 한 줄에 하나. 글자가 커도 줄바꿈되지 않는다 */
+.steps-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.step-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 2px solid var(--card-border);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-dark);
+  cursor: pointer;
+}
+
+.step-chip:hover {
+  background: var(--kb-yellow-soft);
+  border-color: var(--card-selected-border);
+}
+
+/* 링크가 되면 <a>라서 밑줄이 생긴다 */
+a.step-chip {
+  text-decoration: none;
+}
+
+
+.step-check {
+  color: var(--kb-yellow-deep);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.step-arrow {
+  margin-left: auto;
+  font-size: 18px;
+  color: var(--text-muted);
+}
+
+/* ── 하단 액션 ── */
+.action-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+/* 아이콘은 왼쪽에 크게, 제목·설명은 오른쪽에 두 줄로 */
+.action-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 14px;
+  padding: 16px 18px;
+  background: #f9f8f5;
+  border: 2px solid var(--card-border);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.action-card:hover {
+  background: var(--kb-yellow-soft);
+  border-color: var(--card-selected-border);
+}
+
+.action-icon {
+  font-size: 24px;
+  grid-row: 1 / span 2;
+}
+
+.action-card strong {
+  font-size: 16px;
+}
+
+.action-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 주 액션(PDF)만 노란색으로 남겨 둔다 */
+.action-card.primary {
+  background: var(--kb-yellow);
+  border-color: var(--kb-yellow);
+  color: #3a3326;
+  box-shadow: var(--btn-shadow);
+}
+
+.action-card.primary .action-sub {
+  color: #6b5a20;
+}
+
+.action-card.primary:hover {
+  background: #ffd633;
+  border-color: #ffd633;
+}
+
+.action-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* 키보드 사용자를 위한 또렷한 초점 표시 */
+.detail-toggle:focus-visible,
+.step-chip:focus-visible,
+.action-card:focus-visible,
+.action-card:focus-visible {
+  outline: 3px solid var(--text-dark);
+  outline-offset: 2px;
+}
+
+/*
+ * 좁은 화면 보정.
+ * 가로로 붙어 있던 것을 아래로 내린다. 억지로 붙여 두면 칸이 좁아져
+ * 금액과 제목이 한 글자씩 세로로 쌓인다.
+ */
+@media (max-width: 720px) {
+  .summary-page,
+  .page,
+  .content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  [class*="grid"] {
+    grid-template-columns: 1fr;
+  }
+
+  [class*="row"],
+  [class*="actions"] {
+    flex-wrap: wrap;
+  }
+
+  h1, h2 {
+    word-break: keep-all;
+  }
+}
+</style>

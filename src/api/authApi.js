@@ -28,6 +28,11 @@ export async function signup(payload) {
   return response.data
 }
 
+export async function requestSignupEmailVerification(email) {
+  const response = await http.post('/api/auth/signup-email-verifications', { email })
+  return response.data
+}
+
 export async function checkEmailAvailability(email) {
   const response = await http.get('/api/auth/email-availability', { params: { email } })
   return response.data
