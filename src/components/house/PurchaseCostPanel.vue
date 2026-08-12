@@ -298,4 +298,20 @@ function formatKoreanMoney(manwon) {
 .diff.short {
   color: #e05a5a;
 }
+
+/* 항목 이름과 금액이 한 줄에 안 들어가면 금액을 아래로 내린다.
+   억지로 붙여 두면 "5억 7,700만원" 이 한 자씩 세로로 쌓인다. */
+@media (max-width: 560px) {
+  .summary-row,
+  .summary-sub,
+  .goal-compare {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .summary-row > *,
+  .summary-sub > * {
+    min-width: 0;
+  }
+}
 </style>

@@ -290,8 +290,27 @@ export const useSurveyStore = defineStore("survey", {
       this.stepIndex = 0;
     },
 
-    loadById() {
-      this.init();
+    /**
+     * 지난 설문 하나를 불러와 스토어를 그 설문으로 바꾼다.
+     * 종전에는 인자를 버리고 init() 만 불러, 어느 설문을 눌러도
+     * 가장 최근 설문이 열렸다.
+     */
+    async loadById(surveyId) {
+      if (!surveyId) {
+        this.init();
+        return false;
+      }
+      try {
+        const response = await surveyApi.findById(surveyId);
+        return applySavedSurveyState(this, response);
+      } catch (error) {
+        if (error?.response?.status !== 404) {
+          this.errorMessage =
+            error.response?.data?.message || "설문을 불러오지 못했습니다.";
+        }
+        this.init();
+        return false;
+      }
     },
 
     async restoreLatest() {

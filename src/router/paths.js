@@ -14,6 +14,7 @@ export const PATHS = Object.freeze({
   passwordReset: '/auth/password/reset',
   socialCallback: '/auth/social/callback',
   profile: '/me',
+  profileEdit: '/me/edit',
   socialProfile: '/social/profile',
   financeHorizon: '/finance/horizon',
   financeRecommendation: '/recommendation',
@@ -21,6 +22,7 @@ export const PATHS = Object.freeze({
   financeRecommendationFavorites: '/recommendation/favorites',
   financeProductDetail: '/recommendation/product/:productType',
   summary: '/summary',
+  automationAdmin: '/admin/automation',
   legacyMain: '/main',
   legacyRecommendedProperty: '/process/recommended',
 })

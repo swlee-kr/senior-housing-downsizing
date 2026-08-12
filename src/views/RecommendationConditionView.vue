@@ -702,8 +702,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 24px;
 }
-.r-head-left { flex: 1; }
-.r-title-docked { font-weight: 800; font-size: 19px; margin: 0 0 2px; color: #2f2d29; }
+.r-head-left { flex: 1; min-width: 0; }
+.r-title-docked { font-weight: 800; font-size: 19px; margin: 0 0 2px; color: #2f2d29; word-break: keep-all; }
 .r-sub-docked { font-size: 12px; color: var(--text-muted, #777267); margin: 0; }
 
 .r-stats {
@@ -952,4 +952,47 @@ onUnmounted(() => {
 }
 .clamp-fade-enter-active, .clamp-fade-leave-active { transition: opacity 0.3s; }
 .clamp-fade-enter-from, .clamp-fade-leave-to { opacity: 0; }
+
+/*
+ * 좁은 화면 보정.
+ * 제목과 지표가 한 줄을 다투다 제목이 한 글자씩 세로로 쌓였다.
+ * 지표는 아래로 내리고, 그래도 좁으면 옆으로 넘겨 본다.
+ */
+@media (max-width: 900px) {
+  .r-head-docked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    height: auto;
+    padding: 12px 16px;
+  }
+
+  .r-stats {
+    padding: 0;
+    gap: 16px;
+    overflow-x: auto;
+  }
+
+  .welcome-title,
+  .welcome-sub,
+  .welcome-note {
+    word-break: keep-all;
+  }
+
+  .welcome-stats-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .r-title-docked {
+    font-size: 16px;
+  }
+
+  /* 두 줄 설명까지 넣으면 화면 위쪽을 다 먹는다. */
+  .r-sub-docked {
+    display: none;
+  }
+}
 </style>

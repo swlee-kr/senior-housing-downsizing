@@ -34,4 +34,32 @@ const router = useRouter();
 }
 .f-title { font-weight: 800; font-size: 22px; margin: 0 0 6px; }
 .f-sub { color: var(--text-muted); font-size: 14px; margin: 0; }
+
+/*
+ * 좁은 화면 보정.
+ * 가로로 붙어 있던 것을 아래로 내린다. 억지로 붙여 두면 칸이 좁아져
+ * 금액과 제목이 한 글자씩 세로로 쌓인다.
+ */
+@media (max-width: 720px) {
+  .page,
+  .content,
+  [class*="wrap"] {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  [class*="grid"] {
+    grid-template-columns: 1fr;
+  }
+
+  [class*="row"],
+  [class*="actions"],
+  [class*="header"] {
+    flex-wrap: wrap;
+  }
+
+  h1, h2 {
+    word-break: keep-all;
+  }
+}
 </style>

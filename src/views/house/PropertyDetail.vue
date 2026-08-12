@@ -331,4 +331,47 @@ watch(() => route.params.homeId, (newId) => {
   font-weight: 700;
   white-space: nowrap;
 }
+
+/*
+ * 좁은 화면 보정.
+ * 안전·편의·자산 세 칸이 가로로 붙어 있어 모바일에서 한 칸이 100px 남짓이 된다.
+ * 별점과 항목 이름이 서로를 밀어 글자가 한 자씩 세로로 쌓인다.
+ */
+@media (max-width: 900px) {
+  .content {
+    padding: 20px 16px 40px;
+  }
+
+  .evaluation-sections {
+    flex-direction: column;
+  }
+
+  /* 단지 이름과 "평가 방법 상세보기" 가 한 줄에 안 들어간다. */
+  .header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .eval-link {
+    align-self: flex-start;
+  }
+
+  h2 {
+    word-break: keep-all;
+  }
+}
+
+@media (max-width: 560px) {
+  /* 라벨과 값을 붙여 두면 "직접 확인" 뒤 문장이 눌린다. */
+  .ai-check,
+  .ai-caution {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ai-label {
+    align-self: flex-start;
+  }
+}
 </style>

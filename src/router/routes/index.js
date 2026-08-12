@@ -17,7 +17,8 @@ export const routes = [
   { path: PATHS.passwordResetRequest, component: () => import('@/views/auth/PasswordResetRequestView.vue') },
   { path: PATHS.passwordReset, component: () => import('@/views/auth/PasswordResetCompleteView.vue') },
   { path: PATHS.socialCallback, component: () => import('@/views/auth/SocialLoginCallbackView.vue') },
-  { path: PATHS.profile, component: () => import('@/views/account/ProfileView.vue'), meta: { requiresAuth: true } },
+  { path: PATHS.profile, name: 'mypage', component: () => import('@/views/account/MyPageView.vue'), meta: { requiresAuth: true } },
+  { path: PATHS.profileEdit, name: 'profile-edit', component: () => import('@/views/account/ProfileView.vue'), meta: { requiresAuth: true } },
   { path: PATHS.socialProfile, component: () => import('@/views/auth/SocialProfileCompletionView.vue') },
   { path: PATHS.financeHorizon, name: 'finance-horizon', component: () => import('@/views/finance/HorizonScenarioView.vue'), meta: { requiresAuth: true, process: true } },
   { path: PATHS.financeRecommendation, name: 'recommendation', component: () => import('@/views/RecommendationConditionView.vue'), meta: { requiresAuth: true, process: true } },
@@ -25,6 +26,7 @@ export const routes = [
   { path: PATHS.financeRecommendationFavorites, name: 'recommendation-favorites', component: () => import('@/views/RecommendationFavoritesView.vue'), meta: { requiresAuth: true, process: true } },
   { path: PATHS.financeProductDetail, name: 'product-detail', component: () => import('@/views/ProductDetailView.vue'), props: true },
   { path: PATHS.summary, name: 'summary', component: () => import('@/views/summary/SummaryView.vue'), meta: { requiresAuth: true, process: true } },
+  { path: PATHS.automationAdmin, name: 'automation-admin', component: () => import('@/views/admin/AutomationAdminView.vue') },
   { path: '/error/:code(400|401|403|500|network)', name: 'service-error', component: () => import('@/views/errors/ServiceErrorView.vue') },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/errors/NotFoundView.vue') },
 ]
