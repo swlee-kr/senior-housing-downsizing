@@ -13,6 +13,13 @@ import { http } from '@/api/http'
 export async function downloadReportPdf(fileName = '다운사이징_보고서.pdf') {
   const { data } = await http.get('/api/reports/pdf', { responseType: 'blob' })
 
+  // 실패도 200 으로 온다 — 서버가 거래를 끊지 않고 사유를 본문에 싣는다.
+  // 성공은 application/pdf, 실패는 application/json 이라 타입만 보면 갈라진다.
+  if (data.type?.includes('application/json')) {
+    const { errorCode, message } = JSON.parse(await data.text())
+    throw Object.assign(new Error(message), { errorCode })
+  }
+
   const url = URL.createObjectURL(data)
   const link = document.createElement('a')
   link.href = url
@@ -29,5 +36,9 @@ export async function downloadReportPdf(fileName = '다운사이징_보고서.pd
  */
 export async function fetchReportNarration() {
   const { data } = await http.get('/api/reports/narration')
+  // PDF 와 같다 — 실패도 200 + JSON 으로 온다. 사유를 안 꺼내면 "잠시 뒤에 다시" 만 남는다.
+  if (data?.errorCode) {
+    throw Object.assign(new Error(data.message), { errorCode: data.errorCode })
+  }
   return data?.summary ?? ''
 }
