@@ -83,7 +83,7 @@ const newProduct = ref({
   institutionName: '',
   productName: '',
   productType: 'DEPOSIT',
-  safetyLevel: 'LOW',
+  safetyLevel: 'VERY_LOW',
   subscriptionPeriod: 6,
   interestRate: 3.5,
   maxInterestRate: 4.2,
@@ -115,7 +115,10 @@ const recentSuccessRate = computed(() => {
   return Math.round((succeeded / completedOperationalTasks.value.length) * 100)
 })
 const lastCompletedTask = computed(() => completedOperationalTasks.value.find((task) => task.finishedAt) || null)
-const latestFailure = computed(() => operationalTasks.value.find((task) => task.state === 'failed') || null)
+const latestFailure = computed(() => {
+  const latestCompleted = completedOperationalTasks.value[0]
+  return latestCompleted?.state === 'failed' ? latestCompleted : null
+})
 const filteredTasks = computed(() => {
   if (historyFilter.value === 'all') return recentTasks.value
   if (historyFilter.value === 'running') {
@@ -193,7 +196,7 @@ async function refreshTasks() {
     recentTasks.value = payload.recent || []
     const logTask = payload.current || payload.recent?.[0]
     if (logTask) await refreshLogs(logTask.taskId)
-    const failedTask = payload.recent?.find((task) => task.state === 'failed')
+    const failedTask = latestFailure.value
     if (!failedTask) {
       failureTaskId.value = null
       failureLogSnippet.value = ''
@@ -639,10 +642,6 @@ onBeforeUnmount(() => {
               <span>최고 금리</span>
               <strong>연 {{ formatFixed(recommendation.maxInterestRate) }}%</strong>
             </div>
-            <div class="score-row">
-              <span>최종 추천 점수</span>
-              <strong>{{ recommendation.finalScore.toFixed(4) }}</strong>
-            </div>
             <div class="reason-list">
               <span v-for="reason in recommendation.reasonCodes" :key="reason">
                 {{ reasonLabel(reason) }}
@@ -985,7 +984,7 @@ onBeforeUnmount(() => {
 .recommendation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .recommendation-card { min-width: 0; padding: 18px; border: 1px solid #e8e5de; border-radius: 14px; background: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04); }
 .recommendation-card.is-winner { border-color: #9db8a5; box-shadow: inset 3px 0 0 #6e9278, 0 6px 20px rgba(45, 75, 55, 0.08); }
-.recommendation-topline, .history-metric, .score-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recommendation-topline, .history-metric { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rank-badge { display: inline-flex; min-width: 34px; height: 26px; align-items: center; justify-content: center; border-radius: 7px; background: #f3f1ec; color: #60584c; font-size: 11px; font-weight: 900; }
 .is-winner .rank-badge { background: #496a54; color: #fff; }
 .winner-label, .new-product-label { color: #477456; font-size: 10px; font-weight: 900; }
@@ -995,7 +994,7 @@ onBeforeUnmount(() => {
 .recommendation-name span { overflow: hidden; color: #9ca3af; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .history-metric { align-items: flex-end; margin-top: 12px; }
 .history-metric > div { display: grid; gap: 3px; }
-.history-metric span, .score-row span { color: #9ca3af; font-size: 10px; font-weight: 700; }
+.history-metric span { color: #9ca3af; font-size: 10px; font-weight: 700; }
 .history-metric strong { color: #292722; font-size: 13px; }
 .history-metric > span { color: #477456; font-size: 12px; font-weight: 900; }
 .history-bar { height: 7px; overflow: hidden; margin-top: 9px; border-radius: 4px; background: #f1efe9; }
@@ -1003,8 +1002,6 @@ onBeforeUnmount(() => {
 .product-rate-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 13px; }
 .product-rate-row span { color: #9ca3af; font-size: 10px; font-weight: 700; }
 .product-rate-row strong { color: #3f7551; font-size: 13px; }
-.score-row { margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0eee8; }
-.score-row strong { color: #292722; font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .reason-list { min-height: 49px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; margin-top: 12px; }
 .reason-list span { padding: 5px 7px; border-radius: 6px; background: #f7f6f2; color: #6f695d; font-size: 9px; font-weight: 800; }
 

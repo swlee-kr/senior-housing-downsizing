@@ -5,6 +5,10 @@ import { useRecommendationStore, RISK_OPTIONS } from '@/stores/recommendation';
 import { formatKRW } from '@/stores/survey';
 import recommendationApi from '@/api/recommendation';
 import { PERIOD_OPTIONS } from '@/utils/finance/portfolioAllocation';
+import {
+  buildSimilarAssetProductDisplay,
+  productKey,
+} from '@/utils/finance/similarAssetProductDisplay';
 import '@/styles/survey-tokens.css';
 
 const router = useRouter();
@@ -13,7 +17,7 @@ const rec = useRecommendationStore();
 const loading = ref(true);
 const error = ref(null);
 // [{ code, label, hint, products:[{ kind, category, name, institution,
-//    safetyLevel, rate, termMonths, recommendReason, popular }] }]
+//    safetyLevel, rate, termMonths, recommendReason, similarAssetSelected }] }]
 const periods = ref([]);
 
 const periodLabels = PERIOD_OPTIONS.map((o) => o.label).join(' · ');
@@ -90,7 +94,14 @@ onMounted(async () => {
       const idxB = PERIOD_ORDER.indexOf(b.code);
       return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
     });
-    periods.value = rawPeriods;
+    periods.value = rawPeriods.map((period) => {
+      const display = buildSimilarAssetProductDisplay(period.products);
+      return {
+        ...period,
+        displayProducts: display.products,
+        similarAssetPopularProductKey: display.featuredProductKey,
+      };
+    });
     
     // 추천 상품들의 상세 필드를 스토어 캐시에 선제적으로 보관하여 상세페이지 이동 시 API 호출 차단 (성능 극대화)
     if (periods.value) {
@@ -123,7 +134,7 @@ onMounted(async () => {
     await nextTick();
     updateActive();
   } catch (e) {
-    error.value = '추천을 불러오지 못했어요. 백엔드(8080)가 켜져 있는지 확인해주세요.';
+    error.value = '추천을 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
   } finally {
     loading.value = false;
   }
@@ -335,11 +346,12 @@ function showProductDetail(product) {
 
         <div v-else class="card-grid">
           <article
-            v-for="(p, i) in period.products"
-            :key="i"
+            v-for="p in period.displayProducts"
+            :key="productKey(p)"
             class="p-card"
             :class="{
-              'is-popular': p.popular,
+              'is-similar-asset-popular':
+                period.similarAssetPopularProductKey === productKey(p),
               'is-locked': !rec.productActive(p.termMonths),
               'is-selected': rec.isFavorited(period.code, p.productType),
             }"
@@ -349,7 +361,10 @@ function showProductDetail(product) {
                 {{ riskBadge(p.safetyLevel) }}
               </span>
               <span class="badge">{{ categoryLabel(p.category) }}</span>
-              <span v-if="p.popular" class="badge badge-popular">비슷한 자산 인기</span>
+              <span
+                v-if="period.similarAssetPopularProductKey === productKey(p)"
+                class="badge badge-popular"
+              >유사 고객 맞춤 추천</span>
             </div>
 
 
@@ -635,7 +650,7 @@ function showProductDetail(product) {
   display: flex;
   flex-direction: column;
 }
-.p-card.is-popular { border-color: var(--kb-yellow); box-shadow: 0 8px 22px rgba(227, 165, 0, 0.14); }
+.p-card.is-similar-asset-popular { border-color: var(--kb-yellow); box-shadow: 0 8px 22px rgba(227, 165, 0, 0.14); }
 .p-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .badge {
   font-size: 11.5px;

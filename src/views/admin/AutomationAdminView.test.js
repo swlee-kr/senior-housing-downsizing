@@ -92,6 +92,7 @@ describe('AutomationAdminView', () => {
     await wrapper.get('[data-action="demo"]').trigger('click')
 
     expect(wrapper.get('[data-product-dialog]').text()).toContain('신규 금융상품 등록')
+    expect(wrapper.get('[name="safetyLevel"]').element.value).toBe('VERY_LOW')
     await wrapper.get('[name="institutionName"]').setValue('한결은행')
     await wrapper.get('[name="productName"]').setValue('든든플러스 정기예금')
     await wrapper.get('[name="productType"]').setValue('DEPOSIT')
@@ -218,6 +219,9 @@ describe('AutomationAdminView', () => {
     expect(wrapper.get('[data-demo-result]').text()).toContain('추천 대상에 포함된 이유')
     expect(wrapper.get('[data-demo-result]').text()).not.toContain('신규 고객 추천 결과')
     expect(wrapper.get('[data-demo-result]').text()).not.toContain('선택 이력 0건')
+    expect(wrapper.find('.score-row').exists()).toBe(false)
+    expect(wrapper.get('[data-demo-result]').text()).not.toContain('최종 추천 점수')
+    expect(wrapper.get('[data-demo-result]').text()).not.toContain('0.9100')
     wrapper.unmount()
   })
 
@@ -257,6 +261,36 @@ describe('AutomationAdminView', () => {
     await wrapper.get('[data-history-filter="failed"]').trigger('click')
     expect(wrapper.findAll('[data-history-item]')).toHaveLength(1)
     expect(wrapper.get('[data-history-item]').text()).toContain('데이터 적재')
+    wrapper.unmount()
+  })
+
+  it('clears an older failure alert after a newer task succeeds', async () => {
+    fetchTasks.mockResolvedValue({
+      current: null,
+      recent: [
+        {
+          taskId: 'success-after-retry',
+          action: 'full',
+          state: 'succeeded',
+          startedAt: '2026-08-12T00:35:37+00:00',
+          finishedAt: '2026-08-12T00:40:09+00:00',
+          exitCode: 0,
+        },
+        {
+          taskId: 'failed-before-retry',
+          action: 'full',
+          state: 'failed',
+          startedAt: '2026-08-12T00:26:51+00:00',
+          finishedAt: '2026-08-12T00:26:56+00:00',
+          exitCode: 2,
+        },
+      ],
+    })
+
+    const wrapper = mount(AutomationAdminView)
+    await flushPromises()
+
+    expect(wrapper.find('[data-alerts]').exists()).toBe(false)
     wrapper.unmount()
   })
 })
