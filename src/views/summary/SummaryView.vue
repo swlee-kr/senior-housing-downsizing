@@ -175,6 +175,8 @@
           <span class="action-sub">저장 후 마이페이지에서 다시 볼 수 있어요</span>
         </button>
       </div>
+      <!-- 실패 사유는 alert 로 띄우고 사라지면 다시 못 읽는다. 버튼 아래에 남겨 둔다. -->
+      <p v-if="pdfError" class="load-error pdf-error" role="alert">{{ pdfError }}</p>
     </aside>
     </div>
   </div>
@@ -278,6 +280,7 @@ const COMPLETED_STEPS = [
 const showPropertyDetail = ref(false)
 const showExpenseDetail = ref(false)
 const isPdfLoading = ref(false)
+const pdfError = ref('')
 
 const NARRATION_LABEL = {
   idle: '보고서 요약 듣기',
@@ -448,29 +451,29 @@ onUnmounted(stopNarration)
 
 async function downloadPdf() {
   isPdfLoading.value = true
+  pdfError.value = ''
   try {
     // 서버가 설문·관심매물·관심상품을 읽어 만든다. 보낼 값이 없다.
     await downloadReportPdf()
   } catch (error) {
     console.error('PDF 다운로드 실패', error)
-    // 원인을 감추면 "다시 시도"만 반복하게 된다. 서버가 보낸 사유를 그대로 보여준다.
-    window.alert(`보고서를 만들지 못했습니다.\n\n${await reason(error)}`)
+    pdfError.value = reason(error)
   } finally {
     isPdfLoading.value = false
   }
 }
 
-/** 실패 응답은 blob 으로 온다(responseType: 'blob'). 사람이 읽을 사유를 꺼낸다. */
-async function reason(error) {
-  const data = error?.response?.data
-  if (data instanceof Blob) {
-    try {
-      return JSON.parse(await data.text()).message
-    } catch {
-      return '잠시 후 다시 시도해 주세요.'
-    }
-  }
-  return data?.message ?? error?.message ?? '잠시 후 다시 시도해 주세요.'
+/**
+ * 화면에 남길 사유.
+ *
+ * errorCode 가 있으면 서버가 사람이 읽을 문장으로 보낸 것이라 그대로 쓴다.
+ * 없으면 요청이 서버에 닿지도 못한 것이므로("Network Error" 같은 원문은 읽을 수 없다)
+ * 무엇을 해 보시라는 말로 바꾼다.
+ */
+function reason(error) {
+  return error?.errorCode
+    ? error.message
+    : '보고서를 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'
 }
 </script>
 
@@ -666,6 +669,11 @@ async function reason(error) {
   background: #faebe8;
   color: #9d3830;
   font-size: 14px;
+}
+
+/* 버튼 아래에 붙는 실패 사유 — 여백을 위로 뒤집는다. .load-error 뒤에 와야 이긴다 */
+.pdf-error {
+  margin: 14px 0 0;
 }
 
 .negative {
