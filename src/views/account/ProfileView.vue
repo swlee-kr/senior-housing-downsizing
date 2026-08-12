@@ -1,6 +1,9 @@
 <template>
   <main class="auth-page">
     <div class="auth-shell">
+      <button type="button" class="back-link" @click="router.push('/me')">
+        ← 마이페이지로 돌아가기
+      </button>
       <AuthCard title="내 정보">
         <form class="stack" @submit.prevent="save">
           <FormField label="이름">
@@ -166,6 +169,17 @@ async function cancelDelete() {
 </script>
 
 <style scoped>
+.back-link {
+  margin-bottom: 14px;
+  padding: 9px 18px;
+  border: 1px solid #d8d2c6;
+  border-radius: 22px;
+  background: transparent;
+  color: #6b6660;
+  font-size: 15px;
+  cursor: pointer;
+}
+
 .stack,
 .profile-actions {
   display: grid;

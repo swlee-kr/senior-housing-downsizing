@@ -172,4 +172,17 @@ const gradeClass = computed(() => {
   font-size: 15px;
   color: #555;
 }
+
+/* 항목 이름이 길면 별점과 다투다 글자가 세로로 쌓인다. 넘치면 접는다. */
+@media (max-width: 560px) {
+  .item-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .item-label,
+  .title {
+    word-break: keep-all;
+  }
+}
 </style>

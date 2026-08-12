@@ -327,6 +327,14 @@ async function fitPanelHeight() {
   await nextTick();
   if (currentView.value !== 'list' || !viewSection.value) return;
 
+  // 좁은 화면에서는 칸이 목록 아래로 내려간다. 화면 높이에 맞추면
+  // 목록만큼 스크롤한 뒤에야 보이는 빈 칸이 생긴다. 내용만큼만 둔다.
+  // matchMedia 가 없는 환경(테스트 등)에서는 종전대로 계산한다.
+  if (window.matchMedia?.('(max-width: 1000px)')?.matches) {
+    panelMinHeight.value = '';
+    return;
+  }
+
   // 칸의 시작점은 .content 위가 아니라 그 padding-top 아래다. 이걸 빼먹으면
   // 화면이 클수록(padding 이 vh 비례라) 패널 바닥이 화면 밖으로 밀린다.
   // 칸 자체를 재지 않는 이유: sticky 라 스크롤된 상태에서는 top 이 16px 로 나온다.
@@ -1084,6 +1092,53 @@ onBeforeUnmount(() => {
 .confirm-ok:hover:not(:disabled) {
   background: #e8b800;
 }
+/*
+ * 좁은 화면에서는 2단을 세로로 쌓는다.
+ * 나란히 두면 칸이 좁아져 "5억 7,700만원" 같은 글자가 한 자씩 세로로 쌓인다.
+ */
+@media (max-width: 1000px) {
+  .page-content {
+    padding: 0 20px;
+  }
+
+  .content {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .left-panel,
+  .right-column {
+    width: 100%;
+    flex: none;
+  }
+
+  /* 세로로 쌓으면 따라다닐 자리가 없다. 높이도 인라인 계산값을 무시한다. */
+  .right-column {
+    position: static;
+    min-height: 0;
+    height: auto !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-content {
+    padding: 0 16px;
+  }
+
+  /* 제목과 목록·지도 전환이 한 줄에 안 들어간다. */
+  .main-title {
+    font-size: 22px;
+  }
+
+  .bottom-actions {
+    flex-wrap: wrap;
+  }
+
+  .bottom-actions > * {
+    flex: 1 1 100%;
+  }
+}
+
 @media (max-width: 520px) {
   .confirm-actions {
     flex-direction: column;

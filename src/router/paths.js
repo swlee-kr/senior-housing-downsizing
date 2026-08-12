@@ -14,6 +14,7 @@ export const PATHS = Object.freeze({
   passwordReset: '/auth/password/reset',
   socialCallback: '/auth/social/callback',
   profile: '/me',
+  profileEdit: '/me/edit',
   socialProfile: '/social/profile',
   financeHorizon: '/finance/horizon',
   financeRecommendation: '/recommendation',

@@ -215,17 +215,35 @@ function canNavigate(key) {
   background: #f5c518;
 }
 
+/*
+ * 여섯 칸을 한 화면에 담는다. 종전에는 칸을 88px 로 고정해
+ * 6 × 88 = 528px 가 되어 좁은 화면에서 가로 스크롤이 생겼다.
+ * 스크롤이 생기면 뒤쪽 단계가 아예 안 보여 진행바 구실을 못 한다.
+ */
 @media (max-width: 820px) {
   .step-indicator {
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding: 28px 22px 24px;
+    justify-content: space-between;
+    overflow-x: visible;
+    padding: 22px 14px 18px;
   }
 
-  .step { flex: 0 0 88px; width: 88px; }
-  .step-circle { width: 50px; height: 50px; font-size: 18px; }
-  .step-label { font-size: 13px; white-space: nowrap; }
-  .step-status { font-size: 11px; }
-  .step-line { flex: 0 0 54px; margin-top: 24px; }
+  .step { flex: 1 1 0; width: auto; min-width: 0; }
+  .step-circle { width: 42px; height: 42px; font-size: 16px; }
+  .step-label { font-size: 12px; white-space: normal; word-break: keep-all; }
+  .step-status { font-size: 10px; }
+  .step-line { flex: 1 1 8px; min-width: 6px; margin-top: 21px; }
+}
+
+@media (max-width: 560px) {
+  .step-indicator {
+    padding: 18px 10px 14px;
+  }
+
+  .step-circle { width: 34px; height: 34px; font-size: 14px; }
+  /* 글자까지 넣으면 여섯 칸이 안 들어간다. 지금 단계만 이름을 보인다. */
+  .step-label { font-size: 11px; letter-spacing: -0.04em; }
+  .step:not(.active) .step-label { display: none; }
+  .step-status { display: none; }
+  .step-line { margin-top: 17px; }
 }
 </style>

@@ -387,4 +387,45 @@ async function onToggleFavorite() {
 .listing-btn:hover {
   background: #f6f4ee;
 }
+
+/*
+ * 카드가 좁아지면 배지·본문·버튼이 서로를 밀어 글자가 한 자씩 세로로 쌓인다.
+ * 가로로 붙어 있던 것들을 아래로 내린다.
+ */
+@media (max-width: 560px) {
+  .home-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .score-badge {
+    width: auto;
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 14px;
+  }
+
+  .headline,
+  .name {
+    flex-wrap: wrap;
+  }
+
+  /* 담기·보러가기 버튼이 나란히 안 들어간다. */
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* 점수·평수·가격이 붙어 있던 줄도 넘치면 접는다. */
+  .basis {
+    flex-wrap: wrap;
+  }
+}
 </style>
