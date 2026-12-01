@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.idea/
+.vscode/
+*.iml
+*.log
+__pycache__/
+.pytest_cache/
+.gradle/
+build/
+target/
